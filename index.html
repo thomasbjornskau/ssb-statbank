@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistikkbanken – systemer og dataflyt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ink:#1c2b2e; --muted:#5d6b6d; --line:#d9d3b5; --bg:#f7f6f1;
+  --beige:#fbf5d9; --beige2:#f3ead0; --dark:#263f44; --grey:#a2b7b9; --gold:#b0952a; --gold2:#d6c17a;
+  --accent:#a00000; --old:#9aa5a6;
+  --sans:"Open Sans","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --cond:"Roboto Condensed","Arial Narrow",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px}
+a{color:#1f5f8b}
+/* Verktøylinje */
+.bar{position:sticky;top:0;z-index:6;background:#fff;border-bottom:1px solid var(--line)}
+.bar .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:9px 18px}
+.bar h1{font:700 17px/1 var(--cond);letter-spacing:.3px;margin:0;text-transform:uppercase;white-space:nowrap}
+.bar h1 span{color:var(--gold)}
+nav.tabs{display:flex;gap:2px}
+nav.tabs a{font:600 13px var(--sans);color:var(--muted);text-decoration:none;padding:6px 11px;border-radius:6px}
+nav.tabs a:hover{background:#f0eee4}
+nav.tabs a.on{background:var(--dark);color:#fff}
+.grp{display:flex;gap:6px;align-items:center}
+.sp{flex:1}
+button,.btn{font:inherit;font-size:13px;border:1px solid #c9c3a5;background:#fff;color:var(--ink);padding:6px 11px;border-radius:6px;cursor:pointer;white-space:nowrap}
+button:hover,.btn:hover{background:#f6f3e6}
+button.primary{background:var(--dark);border-color:var(--dark);color:#fff}
+button.primary:hover{background:#1a2e32}
+button.danger{color:var(--accent);border-color:#e2b9b9}
+button.danger.armed{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.4;cursor:default}
+button.link{border:none;background:none;color:#1f5f8b;padding:2px 4px;text-decoration:underline}
+.year{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.year input[type=range]{width:170px;accent-color:var(--dark)}
+.year b{font:700 18px var(--cond);color:var(--ink);min-width:40px}
+.chk{display:flex;gap:5px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+.status{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.status .dot{width:8px;height:8px;border-radius:50%;background:#8fae7a}
+.status.dirty .dot{background:var(--accent)}
+main{padding:18px 18px 60px;max-width:1700px;margin:0 auto}
+.lead{max-width:900px;color:var(--muted);margin:0 0 16px;line-height:1.5}
+/* Bokser (samme visuelle språk som tegningen) */
+.box{position:relative;border-radius:7px;padding:7px 9px;font:700 12.5px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.2px;cursor:pointer;
+     border:2px solid transparent;transition:box-shadow .15s,opacity .15s;user-select:none}
+.box:hover,.box.hl{box-shadow:0 0 0 3px rgba(176,149,42,.45)}
+.box:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.t-uten{background:var(--dark);color:#fff;border-color:var(--dark)}
+.t-med{background:var(--grey);color:var(--ink);border-color:#7f9799}
+.t-utenfor{background:#fff;color:var(--ink);border-color:var(--dark)}
+.t-bruker{background:#fff;color:var(--ink);border:1px solid var(--gold2);border-left:5px solid var(--gold);border-radius:4px}
+.s-planlagt{background:rgba(255,255,255,.65)!important;color:var(--ink)!important;border-style:dashed!important;border-color:var(--dark)!important}
+.s-utfasing{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.0) 0 7px,rgba(255,255,255,.22) 7px 9px)}
+.s-avviklet{opacity:.45}
+.box .tag{display:inline-block;font:700 9.5px/1 var(--cond);letter-spacing:.5px;padding:2px 5px;border-radius:3px;margin-top:4px;background:rgba(0,0,0,.12)}
+.t-uten .tag{background:rgba(255,255,255,.2)}
+.box .q{position:absolute;top:-6px;right:-6px;width:15px;height:15px;border-radius:50%;background:#fff;border:1.5px solid var(--accent);color:var(--accent);font:700 10px/12px var(--sans);text-align:center;text-transform:none}
+.box .zl{display:block;font:600 10px var(--sans);text-transform:none;letter-spacing:0;opacity:.7;margin-bottom:2px}
+.box .ds{display:block;font:400 12px/1.35 var(--sans);text-transform:none;letter-spacing:0;margin-top:4px;opacity:.85;
+         display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dim{opacity:.18!important}
+/* Oversikt */
+.ov{position:relative;padding-bottom:150px}
+.ov .zones{display:grid;grid-template-columns:repeat(6,minmax(150px,1fr));gap:34px}
+.ov .box,.zv .box{z-index:3}
+.zone{background:var(--beige);border:1px solid var(--line);border-radius:14px;padding:12px 12px 14px;display:flex;flex-direction:column;gap:7px;min-height:420px}
+.zone h2{font:700 15px/1.15 var(--cond);text-transform:uppercase;margin:0;display:flex;gap:7px;align-items:baseline;cursor:pointer}
+.zone h2 .n{font:700 22px var(--cond);color:var(--gold)}
+.zone p{font-size:12px;line-height:1.4;color:var(--muted);margin:0 0 6px}
+.zone .open{margin-top:auto;align-self:flex-start;font-size:12px}
+.zone.bruk{background:#fff}
+svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+svg.links .badge circle{fill:#fff;stroke:#b0952a;stroke-width:1.5}
+svg.links .badge text{font:700 11px var(--cond);fill:var(--ink)}
+svg.links .agg text{font:700 12px var(--cond);fill:var(--ink)}
+svg.links path.hit{pointer-events:stroke;cursor:help}
+/* Sone */
+.zhead{display:flex;align-items:flex-start;gap:16px;margin-bottom:14px}
+.zhead h2{font:700 26px/1.1 var(--cond);text-transform:uppercase;margin:0}
+.zhead h2 .n{color:var(--gold);margin-right:8px}
+.zhead p{margin:6px 0 0;color:var(--muted);max-width:760px;line-height:1.5}
+.crumb{font-size:13px;margin-bottom:8px}
+.zv{position:relative;display:grid;grid-template-columns:minmax(200px,1fr) minmax(260px,1.25fr) minmax(200px,1fr);gap:110px;align-items:start}
+.zcol{display:flex;flex-direction:column;gap:12px}
+.zcol.l{align-items:flex-end}.zcol.l h3,.zcol.r h3{align-self:stretch}
+.zcol.l .box,.zcol.r .box{width:100%;max-width:290px}
+.zcol.l h3{text-align:right}
+.zcol h3{font:700 12px var(--cond);text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 2px}
+.zcol.mid{background:var(--beige);border:1px solid var(--line);border-radius:14px;padding:14px 46px 16px 14px}
+.zv .box{padding:10px 12px;font-size:14.5px}
+.empty{font-size:13px;color:var(--muted);font-style:italic}
+.flowlabel{position:absolute;z-index:3;background:#fff;border:1px solid var(--gold2);border-radius:5px;padding:3px 7px;font-size:12px;pointer-events:none;max-width:240px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:18px 0 0;align-items:center}
+.legend .box{display:inline-block;cursor:default;padding:3px 7px;font-size:10.5px}
+.legend .box:hover{box-shadow:none}
+.legend svg{vertical-align:middle}
+/* Tidslinje */
+.tl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 6px 6px;overflow-x:auto}
+.tl svg text{font-family:var(--sans)}
+.tl .row:hover rect.bg{fill:#f6f3e6}
+table.list{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+table.list th{text-align:left;font:700 12px var(--cond);text-transform:uppercase;letter-spacing:.4px;color:var(--muted);border-bottom:2px solid var(--line);padding:7px 8px;white-space:nowrap}
+table.list td{border-bottom:1px solid #eee9d6;padding:7px 8px;vertical-align:top}
+table.list tr.click{cursor:pointer}
+table.list tr.click:hover td{background:#faf7ea}
+.pill{display:inline-block;font-size:11px;padding:2px 7px;border-radius:10px;background:#eee;white-space:nowrap}
+.p-Bekreftet{background:#e3eedf}.p-Antatt{background:#f6edc9}.p-Må{background:#f4d9d6}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{font:700 14px var(--cond);text-transform:uppercase;margin:0 0 4px;display:flex;justify-content:space-between}
+.card h3 b{font-size:22px;color:var(--gold)}
+.card ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.card p{font-size:12.5px;color:var(--muted);margin:0}
+h2.sec{font:700 18px var(--cond);text-transform:uppercase;margin:26px 0 10px}
+/* Skuff */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100vw;background:#fff;z-index:20;box-shadow:-6px 0 24px rgba(0,0,0,.14);
+        transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer header{padding:16px 20px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+#drawer header h2{font:700 21px/1.15 var(--cond);text-transform:uppercase;margin:0;flex:1}
+#drawer .body{padding:14px 20px 20px;overflow:auto;flex:1}
+#drawer footer{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.x{border:none;background:none;font-size:22px;line-height:1;padding:0 4px;color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{font-size:11.5px;padding:3px 9px;border-radius:12px;background:#f0eee4}
+.chip.dark{background:var(--dark);color:#fff}
+.desc{font-size:14px;line-height:1.55;margin:0 0 14px}
+dl.meta{display:grid;grid-template-columns:120px 1fr;gap:7px 12px;font-size:13px;margin:0 0 14px}
+dl.meta dt{color:var(--muted)} dl.meta dd{margin:0;word-break:break-word}
+h4{font:700 12px var(--cond);text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:16px 0 6px;border-top:1px solid #eee9d6;padding-top:12px}
+ul.flows{list-style:none;margin:0;padding:0;font-size:13px}
+ul.flows li{display:flex;gap:6px;align-items:baseline;padding:5px 0;border-bottom:1px solid #f1eddc}
+ul.flows li .t{flex:1}
+ul.flows li .t small{display:block;color:var(--muted)}
+.ico{border:none;background:none;padding:0 3px;font-size:14px;color:var(--muted);cursor:pointer}
+.ico:hover{color:var(--ink)}
+.note{font-size:12.5px;background:#faf6e4;border-left:3px solid var(--gold);padding:8px 10px;margin:0 0 12px;line-height:1.45}
+form .f{display:flex;flex-direction:column;gap:4px;margin-bottom:11px}
+form label{font-size:12px;color:var(--muted);font-weight:600}
+form input,form select,form textarea{font:inherit;font-size:14px;padding:7px 9px;border:1px solid #c9c3a5;border-radius:6px;background:#fff;color:var(--ink);width:100%}
+form textarea{min-height:80px;resize:vertical}
+form .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form fieldset{border:none;padding:0;margin:0 0 6px}
+form legend{font:700 12px var(--cond);text-transform:uppercase;letter-spacing:.5px;color:var(--gold);margin:8px 0 8px}
+form .err{color:var(--accent);font-size:12.5px;min-height:1em}
+form .who{background:#faf6e4;padding:10px;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--dark);color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;transition:.2s;z-index:30;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:1100px){ .ov .zones{grid-template-columns:repeat(3,1fr)} .zv{grid-template-columns:1fr;gap:20px} svg.links{display:none} }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="row">
+    <h1>Statistikk<span>banken</span> · systemer og dataflyt</h1>
+    <nav class="tabs" id="tabs"></nav>
+    <span class="sp"></span>
+    <div class="year" id="yearCtl" title="Vis systemene slik de var (eller er planlagt) et gitt år">
+      År <input type="range" id="year" min="2002" max="2032" step="1"> <b id="yearV"></b>
+      <label class="chk"><input type="checkbox" id="planned"> Vis to be</label>
+    </div>
+  </div>
+  <div class="row" style="padding-top:0">
+    <div class="grp">
+      <button class="primary" id="btnNew">+ Ny komponent</button>
+      <button id="btnUndo" disabled title="Angre (Ctrl+Z)">↶ Angre</button>
+    </div>
+    <div class="grp">
+      <label class="btn" for="fileIn">Importer Excel</label><input type="file" id="fileIn" accept=".xlsx" hidden>
+      <button id="btnXlsx">Last ned Excel</button>
+    </div>
+    <span class="sp"></span>
+    <div class="status" id="status"><span class="dot"></span><span id="statusTxt">Laster …</span>
+      <button id="btnReset" hidden>Forkast lokale endringer</button></div>
+  </div>
+</div>
+<main id="view"></main>
+<aside id="drawer" aria-live="polite"></aside>
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   OPPSETT
+   ===================================================================== */
+const CONFIG = {
+  dataFile: "statbank.xlsx",
+  storageKey: "ssb-statbank-v1",
+  nameKey: "ssb-statbank-navn",
+  timeline: { from: 1993, to: 2032, unknownFrom: 2002 },  // ukjent startår tegnes fra Statistikkbanken ble etablert
+  sheets: {
+    Soner: ["ID","Rekkefølge","Navn","Beskrivelse"],
+    Komponenter: ["ID","Navn","Sone","Type","Status","I bruk fra","I bruk til","Erstattes av","Beskrivelse","Brukere","Grensesnitt","Teknologi","Tilgang","Eier","Dokumentasjon","Kildekode","Kilde","Sikkerhet","Merknad","Sist endret","Endret av"],
+    Dataflyt: ["ID","Fra","Til","Retning","Hva flyter","Status","Fra år","Til år","Sikkerhet","Merknad","Sist endret","Endret av"],
+    Hendelser: ["ID","Dato","Komponent","Type","Tittel","Beskrivelse","Kilde","Sikkerhet","Sist endret","Endret av"],
+    Endringslogg: ["Tidspunkt","Hvem","Handling","Objekt","ID","Detalj"],
+  },
+  lists: {
+    Type: ["System uten brukergrensesnitt","System med brukergrensesnitt","Utenforliggende system","Brukerperspektiv"],
+    Status: ["I drift","Under utfasing","Planlagt","Avviklet"],
+    Tilgang: ["Intern","Ekstern","Begge"],
+    Sikkerhet: ["Bekreftet","Antatt","Må sjekkes"],
+    Retning: ["En vei","Begge veier"],
+    Hendelsestype: ["Innført","Endret","Utfaset","Avviklet","Plan","Milepæl"],
+  },
+};
+const TYPECLS = { "System uten brukergrensesnitt": "t-uten", "System med brukergrensesnitt": "t-med", "Utenforliggende system": "t-utenfor", "Brukerperspektiv": "t-bruker" };
+const NOW = new Date(), NOWY = NOW.getFullYear(), NOWF = NOWY + NOW.getMonth() / 12 + NOW.getDate() / 365;
+const DEFAULT_DATA = {"soner": [{"ID": "INN", "Rekkefølge": 1, "Navn": "Innlasting og transport", "Beskrivelse": "Der tallene kommer inn: fra produksjonsløpene i fagseksjonene, fra KOSTRA og fra Dapla. SOS ruter data inn og ut av basen."}, {"ID": "ADM", "Rekkefølge": 2, "Navn": "Administrasjon og metadata", "Beskrivelse": "Der tabeller, menyer, klassifikasjoner og variabeldefinisjoner opprettes og kobles til tallene."}, {"ID": "LAGRING", "Rekkefølge": 3, "Navn": "Lagring", "Beskrivelse": "Databasen som holder tall og metadata for alle statistikkbanktabeller, både intern og ekstern bank."}, {"ID": "UTTAK", "Rekkefølge": 4, "Navn": "Uttak og tjenester", "Beskrivelse": "Kode og API-er som henter tall og metadata ut av basen og leverer dem videre."}, {"ID": "FORMIDLING", "Rekkefølge": 5, "Navn": "Formidling", "Beskrivelse": "Grensesnittene og kanalene der brukerne møter tallene: Statistikkbanken, ssb.no og feeder."}, {"ID": "BRUK", "Rekkefølge": 6, "Navn": "Bruk og mottakere", "Beskrivelse": "Hvordan tallene faktisk brukes – av personer, av systemer og av Eurostat."}], "komponenter": [{"ID": "DB", "Navn": "Databasen", "Sone": "LAGRING", "Type": "System uten brukergrensesnitt", "Status": "I drift", "I bruk fra": "2002", "I bruk til": "", "Erstattes av": "STATBANK-DAPLA", "Beskrivelse": "Oracle-database der tall og metadata til alle statistikker lagres. Inneholder skjema, intern bank (kun ansatte har tilgang) og ekstern bank (publiserte statistikkbanktabeller).", "Brukere": "Alle systemer i Statistikkbanken", "Grensesnitt": "Ingen (leses via PCAxis.SQL og Statbank service)", "Teknologi": "Oracle", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/statbank", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no (teknologien i SSB: Statistikkbanken etablert 2002)", "Sikkerhet": "Bekreftet", "Merknad": "Tegningen oppgir ca. 8 000 tabeller; ssb.no oppgir 7 500 publiserte tabeller (2025).", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "ADM", "Navn": "Adm. grensesnitt", "Sone": "ADM", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Her opprettes tabeller og kodelister. Kobling av tabeller mot emner, og visningsmodus for internt og eksternt oppdateres. Manuell innlasting av tall kan gjøres direkte her. Metadatahåndtering.", "Brukere": "Statistikkansvarlige, forvaltere av Statistikkbanken", "Grensesnitt": "Brukergrensesnitt", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "KLASS", "Navn": "KLASS", "Sone": "ADM", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Klassifikasjoner (offisielle kodeverk) og kodelister. Unik ID knyttes til tabell i Adm. grensesnitt for visning i PxWeb.", "Brukere": "Statistikkprodusenter, eksterne brukere via API", "Grensesnitt": "Web + REST-API (JSON, XML, CSV)", "Teknologi": "Spring Boot, Vaadin (forvaltning)", "Tilgang": "Begge", "Eier": "Metadata (metadata@ssb.no)", "Dokumentasjon": "https://www.ssb.no/klass", "Kildekode": "https://github.com/statisticsnorway/klass", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no/metadata/om-klass; GitHub statisticsnorway/klass", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "VARDOK", "Navn": "Vardok", "Sone": "ADM", "Type": "Utenforliggende system", "Status": "Under utfasing", "I bruk fra": "", "I bruk til": "", "Erstattes av": "VARDEF", "Beskrivelse": "Variabeldefinisjoner. Unik ID legges på statbank-variabel i tabell i Adm. grensesnitt for visning i PxWeb.", "Brukere": "Statistikkprodusenter, eksterne lesere", "Grensesnitt": "Web", "Teknologi": "", "Tilgang": "Begge", "Eier": "Metadata", "Dokumentasjon": "https://www.ssb.no/metadata/om-ssbs-variabelsystem", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no (sidene migreres til SSB Dataportal)", "Sikkerhet": "Antatt", "Merknad": "At Vardok er under utfasing bygger på at Vardef har kobling Vardok→Vardef og at sidene migreres.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "VARDEF", "Navn": "Vardef", "Sone": "ADM", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Variabeldefinisjoner på Dapla, eid av Dapla-team. Har kobling fra Vardok-ID til Vardef.", "Brukere": "Dapla-team i SSB", "Grensesnitt": "Python-klient (dapla-toolbelt-metadata)", "Teknologi": "Dapla", "Tilgang": "Intern", "Eier": "Metadata", "Dokumentasjon": "https://statisticsnorway.github.io/dapla-toolbelt-metadata/dapla_metadata.variable_definitions.html", "Kildekode": "", "Kilde": "Dokumentasjon for dapla-toolbelt-metadata", "Sikkerhet": "Må sjekkes", "Merknad": "Ikke med i tegningen. Startår og kobling mot Statistikkbanken må bekreftes.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "MENY", "Navn": "Meny adm", "Sone": "ADM", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Kobler statbank-tabeller til strukturen for visning i PxWeb og PxWebApi.", "Brukere": "Forvaltere av Statistikkbanken", "Grensesnitt": "Brukergrensesnitt", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "LASTELOGG", "Navn": "Lastelogg", "Sone": "ADM", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Sender status på innlasting til statistikkansvarlig per e-post via Statbank service.", "Brukere": "Statistikkansvarlige", "Grensesnitt": "Brukergrensesnitt + e-post", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "INNLAST", "Navn": "Innlastingssystemer", "Sone": "INN", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Selvbetjente innlastingsrutiner fra SAS-skript for å laste inn nye perioder av statbank-tabeller. Det jobbes med nye formater (R og Python).", "Brukere": "Statistikkansvarlige i fagseksjonene", "Grensesnitt": "Skript", "Teknologi": "SAS, R, Python", "Tilgang": "Intern", "Eier": "Fagseksjonene", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "KOMPIS", "Navn": "KOMPIS KOSTRA", "Sone": "INN", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Behandlingssystem for KOSTRA-tall fra kommunene.", "Brukere": "KOSTRA-teamet", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no (KOSTRA i ordinær drift fra 2002)", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "DAPLAFAG", "Navn": "Dapla fag", "Sone": "INN", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Fagseksjonene kan laste data på eksisterende tabeller fra Dapla. Python-pakken dapla-statbank-client validerer og overfører data fra Dapla til Statistikkbanken.", "Brukere": "Statistikkansvarlige på Dapla", "Grensesnitt": "Python-klient", "Teknologi": "Python (dapla-statbank-client)", "Tilgang": "Intern", "Eier": "Fagseksjonene", "Dokumentasjon": "https://statisticsnorway.github.io/dapla-statbank-client/", "Kildekode": "https://github.com/statisticsnorway/dapla-statbank-client", "Kilde": "Tegningen Statistikkbanken struktur v1.2; PyPI dapla-statbank-client", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "SOS", "Navn": "SOS", "Sone": "INN", "Type": "System uten brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Kan ses på som et API som sender og mottar data til riktig sted: enten til databasen fra KOMPIS, eller ut av Statistikkbanken til SDMX.", "Brukere": "Andre systemer", "Grensesnitt": "API", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PCAXISSQL", "Navn": "Bibliotek .NET (PCAxis.SQL)", "Sone": "UTTAK", "Type": "System uten brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Kode som henter ut data fra databasen til brukergrensesnittet PxWeb og PxWebApi, både mot intern og ekstern Statistikkbank.", "Brukere": "PxWeb og PxWebApi", "Grensesnitt": "Kodebibliotek", "Teknologi": ".NET", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; PxTools (nordisk samarbeid)", "Sikkerhet": "Bekreftet", "Merknad": "Felles kodebase i PxTools-samarbeidet med SCB.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "SBSERVICE", "Navn": "Statbank service", "Sone": "UTTAK", "Type": "System uten brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Vårt interne API for å lese i Statistikkbanken. Leverer data til bl.a. Tabellbygger, RSS og ssb.no.", "Brukere": "Interne systemer", "Grensesnitt": "Internt API", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PXAPI1", "Navn": "PxWebApi v1", "Sone": "UTTAK", "Type": "System uten brukergrensesnitt", "Status": "Under utfasing", "I bruk fra": "", "I bruk til": "", "Erstattes av": "PXAPI2", "Beskrivelse": "API-et som er en del av PxWeb. Åpent API som eksterne bruker til å laste ned datasett maskin-til-maskin med POST-spørringer.", "Brukere": "Eksterne utviklere og systemer", "Grensesnitt": "REST-API (POST)", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/api/pxwebapi", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no/api (v1 tilgjengelig i en overgangsperiode)", "Sikkerhet": "Bekreftet", "Merknad": "Startår og sluttdato er ikke fastsatt i kildene.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PXAPI2", "Navn": "PxWebApi v2", "Sone": "UTTAK", "Type": "System uten brukergrensesnitt", "Status": "I drift", "I bruk fra": "2025", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Statistikkbankens primære API, utviklet sammen med SCB. Støtter GET- og POST-spørringer, kraftigere filtrering og mer metadata. Gir tilgang til alle tabeller.", "Brukere": "Eksterne utviklere og systemer, PxWeb 2", "Grensesnitt": "REST-API (GET og POST)", "Teknologi": ".NET (PxTools)", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/api/pxwebapiv2", "Kildekode": "https://github.com/PxTools/PxWebApi", "Kilde": "ssb.no/api; scb.se", "Sikkerhet": "Bekreftet", "Merknad": "Lansert 1. oktober 2025.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "APIFERDIG", "Navn": "API: ferdige datasett", "Sone": "UTTAK", "Type": "System uten brukergrensesnitt", "Status": "Avviklet", "I bruk fra": "2013", "I bruk til": "2025", "Erstattes av": "PXAPI2", "Beskrivelse": "Det første API-et til Statistikkbanken, med ferdige datasett av de mest brukte tabellene. Både fra admin, webvisning og API.", "Brukere": "Eksterne brukere", "Grensesnitt": "REST-API (JSON-stat 1)", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/api/ferdige-datasett--utfasing", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no/api (avviklet 31.12.2025)", "Sikkerhet": "Bekreftet", "Merknad": "Startår 2013 bygger på at SSB har hatt åpne API-er siden 2013.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "SDMX", "Navn": "SDMX-rapportering", "Sone": "UTTAK", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Oppretter rapporteringstabeller i databasen via SOS. Henter tall fra basen og sender dem til Eurostat i SDMX-format.", "Brukere": "Seksjoner med rapporteringsplikt til Eurostat", "Grensesnitt": "Brukergrensesnitt", "Teknologi": "SDMX", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PXWEB1", "Navn": "PxWeb (2018)", "Sone": "FORMIDLING", "Type": "System med brukergrensesnitt", "Status": "Under utfasing", "I bruk fra": "2018", "I bruk til": "", "Erstattes av": "PXWEB2", "Beskrivelse": "Det forrige brukergrensesnittet for å hente tall fra Statistikkbanken: opplisting, valgskjermbilde, tabellvisning og ulike funksjoner. Fortsatt tilgjengelig til PxWeb 2 har nok funksjonalitet.", "Brukere": "Alle brukere av Statistikkbanken", "Grensesnitt": "Web", "Teknologi": "PxWeb (SCB/SSB)", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/statbank", "Kildekode": "", "Kilde": "ssb.no (nytt grensesnitt 9. januar 2018; PxWeb 2 primært fra 29.01.2026)", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PXWEB2", "Navn": "PxWeb 2", "Sone": "FORMIDLING", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "2025", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Statistikkbankens primære brukergrensesnitt, utviklet sammen med SCB. Lansert høsten 2025 og primært grensesnitt fra 29. januar 2026. Henter data via PxWebApi v2.", "Brukere": "Alle brukere av Statistikkbanken", "Grensesnitt": "Web", "Teknologi": "React/TypeScript (PxWeb2)", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no/statbank/hvordan-bruke-statistikkbanken/pxweb2", "Kildekode": "https://github.com/PxTools/PxWeb2", "Kilde": "ssb.no; SSBs årsrapport 2025; scb.se", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "APIKONSOLL", "Navn": "API-konsoll", "Sone": "FORMIDLING", "Type": "System med brukergrensesnitt", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Brukergrensesnitt for å bygge og teste spørringer mot PxWebApi.", "Brukere": "Eksterne utviklere", "Grensesnitt": "Web", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Må sjekkes", "Merknad": "Uklart om konsollen videreføres for v2, eller om API-spørringen i PxWeb 2 tar over rollen.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "CMS", "Navn": "CMS ssb.no", "Sone": "FORMIDLING", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "2013", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Mastersystem for hovedemner og delemner på ssb.no. Får oppdaterte tabeller ved hver frigiving via Tabellbygger og Statbank service.", "Brukere": "Redaktører i SSB (over 100), alle lesere av ssb.no", "Grensesnitt": "Web", "Teknologi": "Enonic XP", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "https://www.ssb.no", "Kildekode": "https://github.com/statisticsnorway/mimir", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no (Nye ssb.no på Enonic, 2013); enonic.com", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "TABELLBYGGER", "Navn": "Tabellbygger", "Sone": "FORMIDLING", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "2013", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Lager tabeller og diagrammer til CMS-et basert på ID fra lagret spørring i PxWeb. Oppdateres automatisk ved publisering.", "Brukere": "Redaktører og statistikkansvarlige", "Grensesnitt": "Brukergrensesnitt", "Teknologi": "", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2; ssb.no (teknologien i SSB, 2010–13)", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "RSS", "Navn": "RSS", "Sone": "FORMIDLING", "Type": "Utenforliggende system", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Genererer tre feeder, blant annet en feed over hvilke statbank-tabeller som er oppdatert.", "Brukere": "Eksterne abonnenter", "Grensesnitt": "RSS-feed", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "SB2002", "Navn": "Statistikkbanken, første grensesnitt", "Sone": "FORMIDLING", "Type": "System med brukergrensesnitt", "Status": "Avviklet", "I bruk fra": "2002", "I bruk til": "2018", "Erstattes av": "PXWEB1", "Beskrivelse": "Det opprinnelige webgrensesnittet til Statistikkbanken, der brukere kunne definere egne tabeller.", "Brukere": "Alle brukere av Statistikkbanken", "Grensesnitt": "Web", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "ssb.no (teknologien i SSB; nytt grensesnitt 9. januar 2018)", "Sikkerhet": "Antatt", "Merknad": "Navn og teknologi på det første grensesnittet bør bekreftes.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-SKREDDERSOM", "Navn": "Skreddersøm", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Person velger variabler, lager tabell og tilpasser den.", "Brukere": "Alle", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-TABELL", "Navn": "Tabell i kontekst", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Person leser ferdig tabell eller diagram i kontekst på ssb.no.", "Brukere": "Alle", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-LAGRET", "Navn": "Lagret spørring", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Person lager tabell selv og lagrer uttrekket for senere eller annen bruk.", "Brukere": "Alle", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-APISPORRING", "Navn": "API-spørring", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Person velger variabler og bruker en definert API-spørring.", "Brukere": "Alle", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-APIKALL", "Navn": "API-kall", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Et system bruker en definert API-spørring til å hente data til en tjeneste.", "Brukere": "Systemer", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "U-EUROSTAT", "Navn": "Eurostat", "Sone": "BRUK", "Type": "Brukerperspektiv", "Status": "I drift", "I bruk fra": "", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "SSB-ansatt laster nye tall i databasen, som sendes videre til Eurostat i SDMX-format.", "Brukere": "Eurostat", "Grensesnitt": "", "Teknologi": "", "Tilgang": "Ekstern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Tegningen Statistikkbanken struktur v1.2", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "PX-DAPLA", "Navn": "PX-filer fra Dapla", "Sone": "INN", "Type": "System uten brukergrensesnitt", "Status": "Planlagt", "I bruk fra": "2026", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Lage PX-filer til Statistikkbanken direkte fra produksjonsløpene på Dapla.", "Brukere": "Statistikkansvarlige på Dapla", "Grensesnitt": "", "Teknologi": "Dapla, PX-formatet", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Veikart for utvikling i SSB (2026): «Lage PX-filer» (Formidling, 2026)", "Sikkerhet": "Antatt", "Merknad": "Teknisk løsning er ikke beskrevet i veikartet.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "STATBANK-DAPLA", "Navn": "Statistikkbanken i Dapla", "Sone": "LAGRING", "Type": "System uten brukergrensesnitt", "Status": "Planlagt", "I bruk fra": "2027", "I bruk til": "", "Erstattes av": "", "Beskrivelse": "Lagre nødvendige data og metadata for Statistikkbanken i Dapla (skylagring).", "Brukere": "Alle systemer i Statistikkbanken", "Grensesnitt": "", "Teknologi": "Dapla", "Tilgang": "Intern", "Eier": "", "Dokumentasjon": "", "Kildekode": "", "Kilde": "Veikart for utvikling i SSB (2026): «Støtte for skylagring i Statistikkbanken» (Formidling, 2027)", "Sikkerhet": "Antatt", "Merknad": "Om Oracle-basen erstattes helt eller delvis, må avklares.", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}], "dataflyt": [{"ID": "F001", "Fra": "INNLAST", "Til": "DB", "Retning": "En vei", "Hva flyter": "Nye perioder av statbank-tabeller (SAS, R, Python)", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F002", "Fra": "KOMPIS", "Til": "SOS", "Retning": "En vei", "Hva flyter": "KOSTRA-tall", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F003", "Fra": "DAPLAFAG", "Til": "SOS", "Retning": "En vei", "Hva flyter": "Data til eksisterende tabeller (dapla-statbank-client)", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F004", "Fra": "SOS", "Til": "DB", "Retning": "En vei", "Hva flyter": "Data til riktig tabell i basen", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F005", "Fra": "SDMX", "Til": "SOS", "Retning": "Begge veier", "Hva flyter": "Rapporteringstabeller og tall til SDMX", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F006", "Fra": "DB", "Til": "SDMX", "Retning": "En vei", "Hva flyter": "Tall til rapportering", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F007", "Fra": "SDMX", "Til": "U-EUROSTAT", "Retning": "En vei", "Hva flyter": "SDMX-filer", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F008", "Fra": "ADM", "Til": "DB", "Retning": "Begge veier", "Hva flyter": "Tabelldefinisjoner, kodelister og manuell innlasting", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F009", "Fra": "KLASS", "Til": "ADM", "Retning": "En vei", "Hva flyter": "Klassifikasjons-ID knyttet til tabell", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F010", "Fra": "VARDOK", "Til": "ADM", "Retning": "En vei", "Hva flyter": "Variabeldefinisjons-ID knyttet til variabel", "Status": "Under utfasing", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F011", "Fra": "VARDEF", "Til": "ADM", "Retning": "En vei", "Hva flyter": "Variabeldefinisjoner (erstatter Vardok)", "Status": "Planlagt", "Fra år": "", "Til år": "", "Sikkerhet": "Må sjekkes", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F012", "Fra": "MENY", "Til": "DB", "Retning": "En vei", "Hva flyter": "Menystruktur for tabellene", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F013", "Fra": "DB", "Til": "LASTELOGG", "Retning": "En vei", "Hva flyter": "Status på innlasting", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F014", "Fra": "LASTELOGG", "Til": "SBSERVICE", "Retning": "En vei", "Hva flyter": "E-postvarsel til statistikkansvarlig", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F015", "Fra": "DB", "Til": "PCAXISSQL", "Retning": "En vei", "Hva flyter": "Tall og metadata", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F016", "Fra": "DB", "Til": "SBSERVICE", "Retning": "En vei", "Hva flyter": "Tall og metadata", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F017", "Fra": "PCAXISSQL", "Til": "PXWEB1", "Retning": "En vei", "Hva flyter": "Tabeller til visning", "Status": "Under utfasing", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F018", "Fra": "PCAXISSQL", "Til": "PXAPI1", "Retning": "En vei", "Hva flyter": "Tabeller til API", "Status": "Under utfasing", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F019", "Fra": "PCAXISSQL", "Til": "PXAPI2", "Retning": "En vei", "Hva flyter": "Tabeller til API", "Status": "I drift", "Fra år": "2025", "Til år": "", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F020", "Fra": "PXAPI2", "Til": "PXWEB2", "Retning": "En vei", "Hva flyter": "Data og metadata til PxWeb 2", "Status": "I drift", "Fra år": "2025", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F021", "Fra": "PXAPI1", "Til": "APIKONSOLL", "Retning": "En vei", "Hva flyter": "Spørringer og svar", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F022", "Fra": "SBSERVICE", "Til": "CMS", "Retning": "En vei", "Hva flyter": "Oppdaterte tabeller ved frigiving", "Status": "I drift", "Fra år": "2013", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F023", "Fra": "SBSERVICE", "Til": "TABELLBYGGER", "Retning": "En vei", "Hva flyter": "Data til tabeller og diagrammer", "Status": "I drift", "Fra år": "2013", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F024", "Fra": "TABELLBYGGER", "Til": "CMS", "Retning": "En vei", "Hva flyter": "Tabeller og diagrammer", "Status": "I drift", "Fra år": "2013", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F025", "Fra": "SBSERVICE", "Til": "APIFERDIG", "Retning": "En vei", "Hva flyter": "Ferdige datasett", "Status": "Avviklet", "Fra år": "2013", "Til år": "2025", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F026", "Fra": "SBSERVICE", "Til": "RSS", "Retning": "En vei", "Hva flyter": "Oppdaterte tabeller", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F027", "Fra": "PXWEB1", "Til": "U-SKREDDERSOM", "Retning": "En vei", "Hva flyter": "Egendefinerte tabeller", "Status": "Under utfasing", "Fra år": "2018", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F028", "Fra": "PXWEB2", "Til": "U-SKREDDERSOM", "Retning": "En vei", "Hva flyter": "Egendefinerte tabeller", "Status": "I drift", "Fra år": "2025", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F029", "Fra": "PXWEB2", "Til": "U-LAGRET", "Retning": "En vei", "Hva flyter": "Lagrede spørringer", "Status": "I drift", "Fra år": "2025", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F030", "Fra": "PXWEB1", "Til": "U-LAGRET", "Retning": "En vei", "Hva flyter": "Lagrede spørringer", "Status": "Under utfasing", "Fra år": "2018", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F031", "Fra": "CMS", "Til": "U-TABELL", "Retning": "En vei", "Hva flyter": "Tabeller og diagrammer i artikler og statistikksider", "Status": "I drift", "Fra år": "2013", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F032", "Fra": "APIKONSOLL", "Til": "U-APISPORRING", "Retning": "En vei", "Hva flyter": "API-spørringer", "Status": "I drift", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F033", "Fra": "PXWEB2", "Til": "U-APISPORRING", "Retning": "En vei", "Hva flyter": "API-spørring for hver tabell kan lastes ned", "Status": "I drift", "Fra år": "2026", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F034", "Fra": "PXAPI2", "Til": "U-APIKALL", "Retning": "En vei", "Hva flyter": "Data maskin-til-maskin", "Status": "I drift", "Fra år": "2025", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F035", "Fra": "PXAPI1", "Til": "U-APIKALL", "Retning": "En vei", "Hva flyter": "Data maskin-til-maskin", "Status": "Under utfasing", "Fra år": "", "Til år": "", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F036", "Fra": "APIFERDIG", "Til": "U-APIKALL", "Retning": "En vei", "Hva flyter": "Ferdige datasett", "Status": "Avviklet", "Fra år": "2013", "Til år": "2025", "Sikkerhet": "Bekreftet", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F037", "Fra": "SB2002", "Til": "U-SKREDDERSOM", "Retning": "En vei", "Hva flyter": "Egendefinerte tabeller", "Status": "Avviklet", "Fra år": "2002", "Til år": "2018", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F038", "Fra": "DB", "Til": "SB2002", "Retning": "En vei", "Hva flyter": "Tabeller til visning", "Status": "Avviklet", "Fra år": "2002", "Til år": "2018", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F039", "Fra": "PX-DAPLA", "Til": "STATBANK-DAPLA", "Retning": "En vei", "Hva flyter": "PX-filer og metadata", "Status": "Planlagt", "Fra år": "2027", "Til år": "", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "F040", "Fra": "STATBANK-DAPLA", "Til": "PXAPI2", "Retning": "En vei", "Hva flyter": "Tall og metadata", "Status": "Planlagt", "Fra år": "2027", "Til år": "", "Sikkerhet": "Antatt", "Merknad": "", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}], "hendelser": [{"ID": "H001", "Dato": "1993", "Komponent": "", "Type": "Milepæl", "Tittel": "Statistikk på diskett og CD-ROM i PC-AXIS", "Beskrivelse": "SSB distribuerer statistikk i PC-AXIS-formatet, utviklet av SCB. PX-formatet lever videre i Statistikkbanken.", "Kilde": "https://www.ssb.no/a/histstat/div/div_45.pdf", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H002", "Dato": "1995-02", "Komponent": "", "Type": "Milepæl", "Tittel": "ssb.no går på lufta", "Beskrivelse": "SSB er blant de første statistikkbyråene med eget nettsted.", "Kilde": "https://www.ssb.no/omssb/ssbs-virksomhet/statistisk-sentralbyra-feirer-150-ar/tidslinje/artikler/ssb.no-30-ar", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H003", "Dato": "1998", "Komponent": "", "Type": "Milepæl", "Tittel": "Fast publisering kl. 08.00", "Beskrivelse": "Ny statistikk publiseres på et fast tidspunkt, slik at alle får tilgang samtidig.", "Kilde": "https://www.ssb.no/omssb/ssbs-virksomhet/statistisk-sentralbyra-feirer-150-ar/tidslinje/artikler/ssb.no-30-ar", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H004", "Dato": "2002", "Komponent": "DB", "Type": "Innført", "Tittel": "Statistikkbanken etableres", "Beskrivelse": "Database med tabellene fra all SSB-statistikk, der brukerne kan definere egne tabeller. Utviklet sammen med svenske og danske kolleger.", "Kilde": "https://www.ssb.no/omssb/ssbs-virksomhet/statistisk-sentralbyra-feirer-150-ar/teknologien-i-ssb", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H005", "Dato": "2013", "Komponent": "CMS", "Type": "Innført", "Tittel": "Nye ssb.no", "Beskrivelse": "Ny teknisk infrastruktur med Enonic CMS, tabellbygger og statistikkregister. Statistikkbanken blir kilde for tallene på ssb.no, og SSB får åpne API-er.", "Kilde": "https://www.ssb.no/omssb/ssbs-virksomhet/statistisk-sentralbyra-feirer-150-ar/teknologien-i-ssb", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H006", "Dato": "2018-01-09", "Komponent": "PXWEB1", "Type": "Innført", "Tittel": "Nytt grensesnitt for Statistikkbanken", "Beskrivelse": "Ny teknisk plattform (PxWeb) og nytt design. API-spørringen vises i Statistikkbanken.", "Kilde": "https://www.ssb.no/en/befolkning/artikler-og-publikasjoner/quicker-to-extract-the-figures-you-need", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H007", "Dato": "2018", "Komponent": "", "Type": "Milepæl", "Tittel": "Arbeidet med skyplattform starter", "Beskrivelse": "SSB begynner å bygge en skyplattform på Google Cloud – det som blir Dapla.", "Kilde": "https://www.ssb.no/omssb/ssbs-virksomhet/statistisk-sentralbyra-feirer-150-ar/teknologien-i-ssb", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H008", "Dato": "2025-10-01", "Komponent": "PXAPI2", "Type": "Innført", "Tittel": "PxWebApi v2 lanseres", "Beskrivelse": "Nytt primært API, utviklet med SCB. Støtter GET-spørringer.", "Kilde": "https://www.ssb.no/en/api", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H009", "Dato": "2025-10", "Komponent": "PXWEB2", "Type": "Innført", "Tittel": "PxWeb 2 lanseres", "Beskrivelse": "Nytt brukergrensesnitt for Statistikkbanken, utviklet med SCB.", "Kilde": "https://www.scb.se/px-web", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H010", "Dato": "2025-12-31", "Komponent": "APIFERDIG", "Type": "Avviklet", "Tittel": "API med ferdige datasett avvikles", "Beskrivelse": "Erstattes av GET-spørringer i PxWebApi v2.", "Kilde": "https://www.ssb.no/en/api", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H011", "Dato": "2026-01-29", "Komponent": "PXWEB2", "Type": "Endret", "Tittel": "PxWeb 2 blir primært grensesnitt", "Beskrivelse": "Alle lenker til tabeller og lagrede spørringer går til det nye grensesnittet. Det gamle er fortsatt tilgjengelig.", "Kilde": "https://www.ssb.no/statbank/hvordan-bruke-statistikkbanken/pxweb2", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H012", "Dato": "2026-05-26", "Komponent": "PXWEB2", "Type": "Endret", "Tittel": "Lenker til klassifikasjoner og variabeldefinisjoner", "Beskrivelse": "Tabellene i PxWeb 2 lenker til statistikksiden, klassifikasjonsstandarder og variabeldefinisjoner.", "Kilde": "https://www.ssb.no/statbank/hvordan-bruke-statistikkbanken/pxweb2", "Sikkerhet": "Bekreftet", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H013", "Dato": "2026", "Komponent": "PX-DAPLA", "Type": "Plan", "Tittel": "Lage PX-filer til Statistikkbanken", "Beskrivelse": "Tiltak i veikartet (Formidling, 2026).", "Kilde": "Veikart for utvikling i SSB (2026)", "Sikkerhet": "Antatt", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H014", "Dato": "2027", "Komponent": "STATBANK-DAPLA", "Type": "Plan", "Tittel": "Støtte for skylagring i Statistikkbanken", "Beskrivelse": "Lagre nødvendige data og metadata for banken i Dapla. Tiltak i veikartet (Formidling, 2027).", "Kilde": "Veikart for utvikling i SSB (2026)", "Sikkerhet": "Antatt", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H015", "Dato": "2027", "Komponent": "PXWEB1", "Type": "Plan", "Tittel": "Gammelt grensesnitt slås av", "Beskrivelse": "Når PxWeb 2 har fått nok funksjonalitet. Dato er ikke fastsatt.", "Kilde": "https://www.ssb.no/statbank/hvordan-bruke-statistikkbanken/pxweb2", "Sikkerhet": "Må sjekkes", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H016", "Dato": "2027", "Komponent": "PXAPI1", "Type": "Plan", "Tittel": "PxWebApi v1 avvikles", "Beskrivelse": "SSB oppgir en overgangsperiode uten dato. SCB holder v1 åpent til årsskiftet 2026/2027.", "Kilde": "https://www.ssb.no/omssb/tjenester-og-verktoy/api/px-api", "Sikkerhet": "Må sjekkes", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H017", "Dato": "2028", "Komponent": "", "Type": "Plan", "Tittel": "Publisering av PX-filer i Statistikkbanken", "Beskrivelse": "Tiltak i veikartet (Formidling, etter 2027).", "Kilde": "Veikart for utvikling i SSB (2026)", "Sikkerhet": "Antatt", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H018", "Dato": "2028", "Komponent": "", "Type": "Plan", "Tittel": "Statistikkbanken som nasjonal felleskomponent", "Beskrivelse": "Tiltak i veikartet (Formidling, etter 2027).", "Kilde": "Veikart for utvikling i SSB (2026)", "Sikkerhet": "Antatt", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}, {"ID": "H019", "Dato": "2028", "Komponent": "", "Type": "Plan", "Tittel": "Visuell Statistikkbank", "Beskrivelse": "Tiltak i veikartet (Formidling, etter 2027).", "Kilde": "Veikart for utvikling i SSB (2026)", "Sikkerhet": "Antatt", "Sist endret": "2026-12-01", "Endret av": "Startdatasett"}], "endringslogg": [{"Tidspunkt": "2026-12-01", "Hvem": "Startdatasett", "Handling": "Opprettet", "Objekt": "Datasett", "ID": "", "Detalj": "Første versjon bygd fra tegningen v1.2, ssb.no og veikartet"}]};
+
+/* =====================================================================
+   Tilstand og hjelpere
+   ===================================================================== */
+const S = { d: null, source: "", dirty: false, undo: [], year: NOWY, planned: false, hover: null };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "";
+const yr = v => { const m = String(v ?? "").match(/^\s*(\d{4})/); return m ? +m[1] : null; };
+const today = () => new Date().toISOString().slice(0, 10);
+const comp = id => S.d.komponenter.find(c => c.ID === id);
+const zone = id => S.d.soner.find(z => z.ID === id);
+const zoneOrder = id => +(zone(id)?.["Rekkefølge"] ?? 99);
+const zonesSorted = () => [...S.d.soner].sort((a, b) => +a["Rekkefølge"] - +b["Rekkefølge"]);
+function dateF(d) { const m = String(d || "").match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/); if (!m) return null; return +m[1] + (m[2] ? (m[2] - 1) / 12 : 0) + (m[3] ? (m[3] - 1) / 365 : (m[2] ? 0 : .5) ); }
+const fmtDate = d => { const m = String(d || "").match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/); if (!m) return d || ""; const mn = ["jan","feb","mar","apr","mai","jun","jul","aug","sep","okt","nov","des"]; return m[3] ? `${+m[3]}. ${mn[m[2]-1]} ${m[1]}` : m[2] ? `${mn[m[2]-1]} ${m[1]}` : m[1]; };
+
+/* Hvilke komponenter vises for valgt år? true = vanlig, "plan" = to be, false = skjult */
+function vis(c) {
+  const y = S.year, fra = yr(c["I bruk fra"]), til = yr(c["I bruk til"]);
+  if (til != null && y > til) return false;
+  if (c.Status === "Avviklet" && til == null) return fra != null && y >= fra && y < NOWY;
+  if (c.Status === "Planlagt") {
+    if (y > NOWY && (fra == null || fra <= y)) return "plan";
+    return S.planned ? "plan" : false;
+  }
+  if (fra != null && y < fra) return false;
+  return true;
+}
+function visFlow(f) {
+  const a = comp(f.Fra), b = comp(f.Til);
+  if (!a || !b || !vis(a) || !vis(b)) return false;
+  const y = S.year, fra = yr(f["Fra år"]), til = yr(f["Til år"]);
+  if (til != null && y > til) return false;
+  if (fra != null && y < fra && !(f.Status === "Planlagt" && S.planned)) return false;
+  if (f.Status === "Avviklet" && til == null && y >= NOWY) return false;
+  if (f.Status === "Planlagt" && !(S.planned || (y > NOWY && (fra == null || fra <= y)))) return false;
+  return true;
+}
+// Status sett fra valgt år: i tidligere år var avviklede og utfasede systemer i drift
+const eff = o => { const s = o.Status; if ((s === "Avviklet" || s === "Under utfasing") && S.year < NOWY) return "I drift"; if (s === "Planlagt" && S.year > NOWY) return "Planlagt"; return s; };
+const flowCls = f => eff(f) === "Planlagt" ? "plan" : (eff(f) === "Avviklet" || eff(f) === "Under utfasing") ? "old" : "live";
+
+function boxHTML(c, opts = {}) {
+  const es = eff(c);
+  const st = es === "Planlagt" ? "s-planlagt" : es === "Under utfasing" ? "s-utfasing" : es === "Avviklet" ? "s-avviklet" : "";
+  let tag = "";
+  if (es === "I drift") tag = "";
+  else if (c.Status === "Planlagt") tag = `TO BE${yr(c["I bruk fra"]) ? " · " + yr(c["I bruk fra"]) : ""}`;
+  else if (c.Status === "Under utfasing") tag = "UTFASES";
+  else if (c.Status === "Avviklet") tag = `AVVIKLET${yr(c["I bruk til"]) ? " " + yr(c["I bruk til"]) : ""}`;
+  const q = c.Sikkerhet === "Må sjekkes" ? `<span class="q" title="Må sjekkes">?</span>` : "";
+  return `<div class="box ${TYPECLS[c.Type] || "t-utenfor"} ${st}" data-id="${esc(c.ID)}" tabindex="0" role="button" title="${esc(c.Navn)} – ${esc(c.Type)}">
+    ${opts.zoneLabel ? `<span class="zl">${esc(zone(c.Sone)?.Navn || c.Sone)}</span>` : ""}${esc(c.Navn)}${q}
+    ${tag ? `<br><span class="tag">${tag}</span>` : ""}
+    ${opts.desc && c.Beskrivelse ? `<span class="ds">${esc(c.Beskrivelse)}</span>` : ""}</div>`;
+}
+
+/* =====================================================================
+   Piler mellom bokser
+   ===================================================================== */
+const SVGNS = "http://www.w3.org/2000/svg";
+const svgEl = (t, a = {}, p) => { const e = document.createElementNS(SVGNS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+function markers(svg) {
+  const defs = svgEl("defs", {}, svg);
+  for (const [n, col] of [["live", "#b0952a"], ["plan", "#263f44"], ["old", "#9aa5a6"]]) {
+    const m = svgEl("marker", { id: "ah-" + n, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse" }, defs);
+    svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: col }, m);
+  }
+}
+const STROKE = { live: { stroke: "#b0952a", w: 2 }, plan: { stroke: "#263f44", w: 1.6, dash: "6 4" }, old: { stroke: "#9aa5a6", w: 1.6, dash: "3 3" } };
+// Tegner flyter mellom bokser i en container. elFor(id) gir DOM-boksen.
+function drawFlows(svg, host, flows, elFor, opts = {}) {
+  const H = host.getBoundingClientRect();
+  const R = id => { const e = elFor(id); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left - H.left, r: r.right - H.left, t: r.top - H.top, b: r.bottom - H.top, cy: (r.top + r.bottom) / 2 - H.top }; };
+  const segs = [];
+  for (const f of flows) {
+    const a = R(f.Fra), b = R(f.Til); if (!a || !b) continue;
+    let s;
+    if (a.r < b.l - 4) s = { f, a, b, as: "r", bs: "l" };
+    else if (b.r < a.l - 4) s = { f, a, b, as: "l", bs: "r" };
+    else s = { f, a, b, as: "r", bs: "r", loop: true };
+    segs.push(s);
+  }
+  // spre endepunkter langs kanten
+  const ports = new Map();
+  const add = (id, side, s, end, other) => { const k = id + side; if (!ports.has(k)) ports.set(k, []); ports.get(k).push({ s, end, other }); };
+  segs.forEach(s => { add(s.f.Fra, s.as, s, "a", s.b.cy); add(s.f.Til, s.bs, s, "b", s.a.cy); });
+  for (const list of ports.values()) {
+    list.sort((p, q) => p.other - q.other);
+    list.forEach((p, i) => { const box = p.end === "a" ? p.s.a : p.s.b, h = box.b - box.t; p.s[p.end + "y"] = box.t + h * (i + 1) / (list.length + 1); });
+  }
+  const out = [];
+  segs.forEach((s, i) => {
+    const x1 = s.as === "r" ? s.a.r : s.a.l, x2 = s.bs === "r" ? s.b.r : s.b.l, y1 = s.ay, y2 = s.by;
+    let d;
+    if (s.loop) { const cx = Math.max(x1, x2) + 26 + (i % 3) * 8; d = `M${x1},${y1} C${cx},${y1} ${cx},${y2} ${x2 + 2},${y2}`; }
+    else { const dx = Math.max(30, Math.abs(x2 - x1) * .45) * (x2 > x1 ? 1 : -1); d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`; }
+    const cls = flowCls(s.f), st = STROKE[cls];
+    const g = svgEl("g", { "data-fid": s.f.ID, "data-a": s.f.Fra, "data-b": s.f.Til, class: "flow" }, svg);
+    const p = svgEl("path", { d, fill: "none", stroke: st.stroke, "stroke-width": st.w, "marker-end": `url(#ah-${cls})` }, g);
+    if (st.dash) p.setAttribute("stroke-dasharray", st.dash);
+    if (s.f.Retning === "Begge veier") p.setAttribute("marker-start", `url(#ah-${cls})`);
+    if (opts.hit) { const h = svgEl("path", { d, fill: "none", stroke: "transparent", "stroke-width": 12, class: "hit" }, g); svgEl("title", {}, h).textContent = `${comp(s.f.Fra)?.Navn} → ${comp(s.f.Til)?.Navn}: ${s.f["Hva flyter"] || ""}`; }
+    out.push({ g, p, s });
+  });
+  return out;
+}
+
+/* =====================================================================
+   Visning 1: Oversikt (soner)
+   ===================================================================== */
+function viewOverview() {
+  const v = $("#view");
+  const zs = zonesSorted();
+  v.innerHTML = `<p class="lead">Statistikkbanken består av rundt tretti systemer fordelt på seks soner – fra tallene lastes inn til de brukes. Klikk på en sone for å se systemene og dataflyten i den, eller på et system for detaljer. Pek på et system for å se hvor dataene går.</p>
+  <div class="ov" id="ov"><div class="zones">${zs.map((z, i) => {
+    const cs = S.d.komponenter.filter(c => c.Sone === z.ID && vis(c));
+    return `<section class="zone ${z.ID === "BRUK" ? "bruk" : ""}" data-z="${esc(z.ID)}">
+      <h2 data-open="${esc(z.ID)}"><span class="n">${i + 1}</span>${esc(z.Navn)}</h2>
+      <p>${esc(z.Beskrivelse)}</p>
+      ${cs.map(c => boxHTML(c)).join("") || `<div class="empty">Ingen systemer dette året</div>`}
+      <button class="open" data-open="${esc(z.ID)}">Åpne sonen →</button></section>`;
+  }).join("")}</div><svg class="links" id="ovsvg"></svg></div>
+  ${legendHTML()}`;
+  v.querySelectorAll("[data-open]").forEach(e => e.onclick = () => location.hash = "#/sone/" + e.dataset.open);
+  bindBoxes(v);
+  requestAnimationFrame(drawOverviewLinks);
+}
+function drawOverviewLinks() {
+  const host = $("#ov"), svg = $("#ovsvg"); if (!host || !svg) return;
+  svg.innerHTML = ""; markers(svg);
+  const H = host.getBoundingClientRect();
+  const panel = id => { const e = host.querySelector(`.zone[data-z="${id}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left - H.left, r: r.right - H.left, t: r.top - H.top, b: r.bottom - H.top, cx: (r.left + r.right) / 2 - H.left }; };
+  // aggregerte flyter mellom soner
+  const agg = new Map();
+  S.d.dataflyt.filter(visFlow).forEach(f => {
+    const za = comp(f.Fra).Sone, zb = comp(f.Til).Sone; if (za === zb) return;
+    const k = za + ">" + zb; agg.set(k, (agg.get(k) || 0) + 1);
+  });
+  const g = svgEl("g", { class: "agg" }, svg);
+  let arcN = 0;
+  [...agg.entries()].sort((a, b) => b[1] - a[1]).forEach(([k, n]) => {
+    const [za, zb] = k.split(">"), A = panel(za), B = panel(zb); if (!A || !B) return;
+    const dz = zoneOrder(zb) - zoneOrder(za), w = 1.5 + Math.min(n, 8) * .7;
+    let d, lx, ly, adj = false;
+    if (dz === 1 && A.r < B.l) {
+      const y = A.t + 26; d = `M${A.r + 2},${y} L${B.l - 2},${y}`; lx = (A.r + B.l) / 2; ly = y + 22; adj = true;
+    } else {
+      const depth = 34 + Math.abs(dz) * 16 + (arcN++ % 3) * 10, x1 = A.cx + (dz > 0 ? 18 : -18), x2 = B.cx + (dz > 0 ? -18 : 18);
+      const y = Math.max(A.b, B.b) + 2;
+      d = `M${x1},${A.b + 2} C${x1},${y + depth} ${x2},${y + depth} ${x2},${B.b + 3}`; lx = (x1 + x2) / 2; ly = y + depth * .75 + 14;
+    }
+    const pth = svgEl("path", { d, fill: "none", stroke: "#b0952a", "stroke-width": w, "marker-end": "url(#ah-live)", opacity: .85 }, g);
+    svgEl("title", {}, pth).textContent = `${zone(za).Navn} → ${zone(zb).Navn}: ${n} dataflyt${n > 1 ? "er" : ""}`;
+    const bg = svgEl("g", { class: "badge" }, g);
+    svgEl("circle", { cx: lx, cy: adj ? A.t + 26 : ly - 4, r: 9 }, bg);
+    const tx = svgEl("text", { x: lx, y: (adj ? A.t + 26 : ly - 4) + 4, "text-anchor": "middle" }, bg); tx.textContent = n;
+  });
+  svgEl("g", { id: "ovhover" }, svg);
+}
+function hoverOverview(id) {
+  const host = $("#ov"), layer = $("#ovhover"); if (!host || !layer) return;
+  layer.innerHTML = "";
+  host.querySelectorAll(".box").forEach(b => b.classList.remove("dim", "hl"));
+  $("#ovsvg .agg").style.opacity = id ? .12 : 1;
+  if (!id) return;
+  const fl = S.d.dataflyt.filter(f => visFlow(f) && (f.Fra === id || f.Til === id));
+  const ids = new Set([id, ...fl.flatMap(f => [f.Fra, f.Til])]);
+  host.querySelectorAll(".box").forEach(b => b.classList.toggle("dim", !ids.has(b.dataset.id)));
+  host.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.classList.add("hl");
+  drawFlows(layer, host, fl, x => host.querySelector(`.box[data-id="${CSS.escape(x)}"]`));
+}
+
+/* =====================================================================
+   Visning 2: Sone (systemer og dataflyt)
+   ===================================================================== */
+function viewZone(zid) {
+  const z = zone(zid); if (!z) { location.hash = "#/"; return; }
+  const zs = zonesSorted(), idx = zs.findIndex(x => x.ID === zid);
+  const mid = S.d.komponenter.filter(c => c.Sone === zid && vis(c));
+  const midIds = new Set(mid.map(c => c.ID));
+  const flows = S.d.dataflyt.filter(f => visFlow(f) && (midIds.has(f.Fra) || midIds.has(f.Til)));
+  const ext = new Map();
+  flows.forEach(f => [f.Fra, f.Til].forEach(id => { if (!midIds.has(id)) ext.set(id, comp(id)); }));
+  const left = [], right = [];
+  ext.forEach(c => (zoneOrder(c.Sone) < zoneOrder(zid) ? left : right).push(c));
+  // sorter naboene etter hvem de kobler til (færre kryssende piler)
+  const midIdx = new Map(mid.map((c, i) => [c.ID, i]));
+  const bary = c => { const n = flows.filter(f => f.Fra === c.ID || f.Til === c.ID).map(f => midIdx.get(f.Fra === c.ID ? f.Til : f.Fra)).filter(x => x != null); return n.length ? n.reduce((a, b) => a + b) / n.length : 99; };
+  left.sort((a, b) => bary(a) - bary(b)); right.sort((a, b) => bary(a) - bary(b));
+  const v = $("#view");
+  v.innerHTML = `<div class="crumb"><a href="#/">Oversikt</a> / Sone ${idx + 1}</div>
+  <div class="zhead"><div style="flex:1"><h2><span class="n">${idx + 1}</span>${esc(z.Navn)}</h2><p>${esc(z.Beskrivelse)}</p></div>
+    <div class="grp">${idx > 0 ? `<button onclick="location.hash='#/sone/${zs[idx - 1].ID}'">← ${esc(zs[idx - 1].Navn)}</button>` : ""}
+    ${idx < zs.length - 1 ? `<button onclick="location.hash='#/sone/${zs[idx + 1].ID}'">${esc(zs[idx + 1].Navn)} →</button>` : ""}
+    <button class="primary" id="newInZone">+ Ny i sonen</button></div></div>
+  <div class="zv" id="zv">
+    <div class="zcol l"><h3>Henter fra / leverer til tidligere ledd</h3>${left.map(c => boxHTML(c, { zoneLabel: true })).join("") || `<div class="empty">Ingen</div>`}</div>
+    <div class="zcol mid"><h3>Systemer i sonen (${mid.length})</h3>${mid.map(c => boxHTML(c, { desc: true })).join("") || `<div class="empty">Ingen systemer dette året</div>`}</div>
+    <div class="zcol r"><h3>Leverer til / henter fra senere ledd</h3>${right.map(c => boxHTML(c, { zoneLabel: true })).join("") || `<div class="empty">Ingen</div>`}</div>
+    <svg class="links" id="zsvg"></svg>
+  </div>${legendHTML()}`;
+  $("#newInZone").onclick = () => openCompForm(null, { Sone: zid });
+  bindBoxes(v);
+  requestAnimationFrame(() => {
+    const host = $("#zv"), svg = $("#zsvg"); if (!host) return;
+    svg.innerHTML = ""; markers(svg);
+    S.zoneFlows = drawFlows(svg, host, flows, id => host.querySelector(`.box[data-id="${CSS.escape(id)}"]`), { hit: true });
+  });
+}
+function hoverZone(id) {
+  const host = $("#zv"); if (!host || !S.zoneFlows) return;
+  host.querySelectorAll(".flowlabel").forEach(e => e.remove());
+  host.querySelectorAll(".box").forEach(b => b.classList.remove("dim", "hl"));
+  S.zoneFlows.forEach(({ g }) => g.style.opacity = 1);
+  if (!id) return;
+  const rel = S.zoneFlows.filter(x => x.s.f.Fra === id || x.s.f.Til === id);
+  const ids = new Set([id, ...rel.flatMap(x => [x.s.f.Fra, x.s.f.Til])]);
+  host.querySelectorAll(".box").forEach(b => b.classList.toggle("dim", !ids.has(b.dataset.id)));
+  host.querySelector(`.box[data-id="${CSS.escape(id)}"]`)?.classList.add("hl");
+  S.zoneFlows.forEach(({ g, s }) => g.style.opacity = (s.f.Fra === id || s.f.Til === id) ? 1 : .08);
+  rel.forEach(({ p, s }) => {
+    if (!s.f["Hva flyter"]) return;
+    const L = p.getTotalLength(), pt = p.getPointAtLength(L / 2);
+    const d = document.createElement("div"); d.className = "flowlabel"; d.textContent = s.f["Hva flyter"];
+    host.appendChild(d); d.style.left = (pt.x - d.offsetWidth / 2) + "px"; d.style.top = (pt.y - d.offsetHeight / 2) + "px";
+  });
+}
+function legendHTML() {
+  const ln = (cls, txt) => `<span><svg width="44" height="10"><defs></defs><line x1="2" y1="5" x2="40" y2="5" stroke="${STROKE[cls].stroke}" stroke-width="2" ${STROKE[cls].dash ? `stroke-dasharray="${STROKE[cls].dash}"` : ""}/><path d="M36,1 L42,5 L36,9z" fill="${STROKE[cls].stroke}"/></svg> ${txt}</span>`;
+  return `<div class="legend">
+    <span class="box t-uten">System</span> uten brukergrensesnitt
+    <span class="box t-med">System</span> med brukergrensesnitt
+    <span class="box t-utenfor">System</span> utenforliggende, andre produkteiere
+    <span class="box t-bruker">Bruk</span> brukerperspektiv
+    <span class="box t-utenfor s-planlagt">To be</span> planlagt
+    ${ln("live", "dataflyt")} ${ln("plan", "planlagt")} ${ln("old", "utfases / avviklet")}
+  </div>`;
+}
+function bindBoxes(root) {
+  root.querySelectorAll(".box[data-id]").forEach(b => {
+    b.onclick = () => openComp(b.dataset.id);
+    b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openComp(b.dataset.id); } };
+    b.onmouseenter = b.onfocus = () => (route().v === "sone" ? hoverZone : hoverOverview)(b.dataset.id);
+    b.onmouseleave = b.onblur = () => (route().v === "sone" ? hoverZone : hoverOverview)(null);
+  });
+}
+
+/* =====================================================================
+   Visning 3: Tidslinje
+   ===================================================================== */
+function viewTimeline() {
+  const v = $("#view");
+  const T = CONFIG.timeline, W = Math.max(980, v.clientWidth - 20), LW = 250, RW = 20, RH = 24;
+  const x = y => LW + (y - T.from) / (T.to - T.from) * (W - LW - RW);
+  const rows = [];
+  zonesSorted().filter(z => z.ID !== "BRUK").forEach(z => {
+    const cs = S.d.komponenter.filter(c => c.Sone === z.ID);
+    if (!cs.length) return;
+    rows.push({ zone: z });
+    cs.sort((a, b) => (yr(a["I bruk fra"]) ?? 0) - (yr(b["I bruk fra"]) ?? 0)).forEach(c => rows.push({ c }));
+  });
+  const general = S.d.hendelser.filter(h => !h.Komponent || !comp(h.Komponent));
+  const top = 46, Hh = top + 30 + rows.length * RH + 20;
+  let s = `<svg width="${W}" height="${Hh}" xmlns="${SVGNS}">
+   <defs><linearGradient id="fadeIn"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+   <linearGradient id="fadeOut"><stop offset="0" stop-color="#faf6e4" stop-opacity="0"/><stop offset="1" stop-color="#faf6e4" stop-opacity="1"/></linearGradient>
+   <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#a2b7b9"/><line x1="0" y1="0" x2="0" y2="6" stroke="#fff" stroke-width="2.2"/></pattern></defs>
+   <rect x="${x(NOWF)}" y="${top - 18}" width="${x(T.to) - x(NOWF)}" height="${Hh - top}" fill="#faf6e4"/>
+   <text x="${x(NOWF) + 8}" y="${top - 4}" font-size="11" font-weight="700" fill="#b0952a" letter-spacing=".5">TO BE</text>`;
+  for (let y = T.from; y <= T.to; y++) {
+    const major = y % 5 === 0;
+    s += `<line x1="${x(y)}" x2="${x(y)}" y1="${top + 6}" y2="${Hh - 16}" stroke="${major ? "#e5e0c8" : "#f3f0e3"}"/>`;
+    if (major) s += `<text x="${x(y)}" y="${top}" font-size="12" text-anchor="middle" fill="#5d6b6d">${y}</text>`;
+  }
+  // felles hendelser øverst
+  s += `<text x="10" y="${top + 22}" font-size="12" font-weight="700" fill="#5d6b6d">FELLES HENDELSER</text>`;
+  general.forEach(h => { const f = dateF(h.Dato); if (f == null) return; s += diamond(x(f), top + 18, h); });
+  let y0 = top + 30;
+  rows.forEach(r => {
+    if (r.zone) { s += `<text x="10" y="${y0 + 17}" font-family="Roboto Condensed,Arial Narrow,Arial" font-size="13" font-weight="700" fill="#b0952a" letter-spacing=".4">${esc(r.zone.Navn.toUpperCase())}</text><line x1="10" x2="${W - RW}" y1="${y0 + 22}" y2="${y0 + 22}" stroke="#e5e0c8"/>`; y0 += RH; return; }
+    const c = r.c, fra = yr(c["I bruk fra"]), til = yr(c["I bruk til"]), cy = y0 + RH / 2;
+    const fill = { "t-uten": "#263f44", "t-med": "#a2b7b9", "t-utenfor": "#ffffff" }[TYPECLS[c.Type]] || "#fff";
+    const sw = fill === "#ffffff" ? 1.4 : .8;
+    const strokeC = "#263f44";
+    s += `<g class="row" data-id="${esc(c.ID)}" style="cursor:pointer"><rect class="bg" x="0" y="${y0}" width="${W}" height="${RH}" fill="transparent"/>
+      <text x="18" y="${cy + 4}" font-size="12.5" fill="#1c2b2e">${esc(c.Navn)}${c.Sikkerhet === "Må sjekkes" ? ` <tspan fill="#a00000" font-weight="700">?</tspan>` : ""}</text>`;
+    const h = 12, by = cy - h / 2;
+    if (c.Status === "Planlagt") {
+      const a = x(fra ?? NOWY + 1), b = x(til ?? T.to);
+      s += `<rect x="${a}" y="${by}" width="${Math.max(6, b - a)}" height="${h}" rx="3" fill="#fff" stroke="${strokeC}" stroke-dasharray="4 3"/>`;
+    } else {
+      const startKnown = fra != null, a = x(startKnown ? fra : (T.unknownFrom || T.from));
+      const endOngoing = til == null && c.Status !== "Avviklet";
+      const b = x(til != null ? til + .99 : endOngoing ? NOWF : (fra ?? T.unknownFrom) + 1);
+      const pat = c.Status === "Under utfasing" ? "url(#hatch)" : fill;
+      s += `<rect x="${a}" y="${by}" width="${Math.max(4, b - a)}" height="${h}" rx="2" fill="${pat}" stroke="${strokeC}" stroke-width="${sw}"/>`;
+      if (!startKnown) s += `<rect x="${a - 1}" y="${by - 1}" width="${Math.min(120, b - a) + 1}" height="${h + 2}" fill="url(#fadeIn)"/><text x="${a + 2}" y="${by - 2}" font-size="9.5" fill="#8a9496">start ukjent</text>`;
+      if (endOngoing) {
+        const end = c.Status === "Under utfasing" ? Math.min(T.to, NOWF + 1.2) : T.to;
+        s += `<rect x="${b}" y="${by}" width="${x(end) - b}" height="${h}" fill="${pat}" opacity=".45"/><rect x="${b}" y="${by - 1}" width="${x(end) - b + 1}" height="${h + 2}" fill="url(#fadeOut)"/>`;
+      }
+    }
+    S.d.hendelser.filter(e => e.Komponent === c.ID).forEach(e => { const f = dateF(e.Dato); if (f != null) s += diamond(x(f), cy, e); });
+    s += `</g>`; y0 += RH;
+  });
+  s += `<line x1="${x(NOWF)}" x2="${x(NOWF)}" y1="${top - 18}" y2="${Hh - 10}" stroke="#a00000" stroke-width="1.5"/>
+        <text x="${x(NOWF) - 6}" y="${top - 4}" font-size="11" font-weight="700" fill="#a00000" text-anchor="end">I DAG</text></svg>`;
+  const evs = [...S.d.hendelser].sort((a, b) => (dateF(a.Dato) ?? 0) - (dateF(b.Dato) ?? 0));
+  v.innerHTML = `<p class="lead">Hvilke systemer har vært i bruk, og hva er planlagt? Søylene viser perioden et system er i bruk. Stiplet ramme er to be, skravering betyr at systemet fases ut, og en søyle som blekner inn har ukjent startår (tegnet fra 2002, da Statistikkbanken ble etablert). Rutene er hendelser – klikk for detaljer.</p>
+   <div class="tl" id="tl">${s}</div>
+   <h2 class="sec" style="display:flex;justify-content:space-between;align-items:center">Hendelser <button class="primary" id="newEv">+ Ny hendelse</button></h2>
+   <table class="list"><thead><tr><th>Dato</th><th>Hendelse</th><th>Komponent</th><th>Type</th><th>Sikkerhet</th></tr></thead><tbody>
+   ${evs.map(h => `<tr class="click" data-ev="${esc(h.ID)}"><td>${esc(fmtDate(h.Dato))}</td><td><b>${esc(h.Tittel)}</b><br><span style="color:var(--muted)">${esc(h.Beskrivelse)}</span></td><td>${esc(comp(h.Komponent)?.Navn || "")}</td><td>${esc(h.Type)}</td><td>${pill(h.Sikkerhet)}</td></tr>`).join("")}
+   </tbody></table>`;
+  v.querySelectorAll("#tl .row").forEach(g => g.onclick = e => { if (e.target.closest("[data-ev]")) return; openComp(g.dataset.id); });
+  v.querySelectorAll("[data-ev]").forEach(e => e.onclick = ev => { ev.stopPropagation(); openEvent(e.dataset.ev); });
+  $("#newEv").onclick = () => openEventForm(null);
+}
+function diamond(cx, cy, h) {
+  const col = h.Type === "Plan" ? "#fff" : h.Type === "Avviklet" || h.Type === "Utfaset" ? "#9aa5a6" : "#b0952a";
+  return `<g data-ev="${esc(h.ID)}" style="cursor:pointer"><title>${esc(fmtDate(h.Dato))}: ${esc(h.Tittel)}</title>
+    <rect x="${cx - 5.5}" y="${cy - 5.5}" width="11" height="11" transform="rotate(45 ${cx} ${cy})" fill="${col}" stroke="#263f44" stroke-width="1.2"/></g>`;
+}
+const pill = s => s ? `<span class="pill p-${esc(String(s).split(" ")[0])}">${esc(s)}</span>` : "";
+
+/* =====================================================================
+   Visning 4: Forvaltning
+   ===================================================================== */
+function viewManage() {
+  const K = S.d.komponenter, ids = new Set(K.map(c => c.ID));
+  const sjekk = K.filter(c => c.Sikkerhet === "Må sjekkes");
+  const antatt = K.filter(c => c.Sikkerhet === "Antatt");
+  const utenEier = K.filter(c => c.Type !== "Brukerperspektiv" && !c.Eier);
+  const utenKilde = K.filter(c => !c.Kilde);
+  const brutt = [
+    ...S.d.dataflyt.filter(f => !ids.has(f.Fra) || !ids.has(f.Til)).map(f => ({ t: `Dataflyt ${f.ID}: ${f.Fra} → ${f.Til}`, ev: null })),
+    ...K.filter(c => c["Erstattes av"] && !ids.has(c["Erstattes av"])).map(c => ({ t: `${c.Navn}: «Erstattes av» peker på ${c["Erstattes av"]}`, id: c.ID })),
+    ...S.d.hendelser.filter(h => h.Komponent && !ids.has(h.Komponent)).map(h => ({ t: `Hendelse ${h.ID} peker på ${h.Komponent}`, ev: h.ID })),
+    ...K.filter(c => !zone(c.Sone)).map(c => ({ t: `${c.Navn}: ukjent sone ${c.Sone}`, id: c.ID })),
+  ];
+  const uten = K.filter(c => !S.d.dataflyt.some(f => f.Fra === c.ID || f.Til === c.ID));
+  const gammel = K.filter(c => { const d = Date.parse(c["Sist endret"]); return !d || (Date.now() - d) > 365 * 864e5; });
+  const inkons = K.filter(c => (c.Status === "Avviklet" && !yr(c["I bruk til"])) || (c.Status === "I drift" && yr(c["I bruk til"]) && yr(c["I bruk til"]) < NOWY) || (yr(c["I bruk fra"]) && yr(c["I bruk til"]) && yr(c["I bruk til"]) < yr(c["I bruk fra"])));
+  const card = (title, list, hint, fn = c => `<li><button class="link" data-c="${esc(c.ID)}">${esc(c.Navn)}</button></li>`) =>
+    `<div class="card"><h3>${title} <b>${list.length}</b></h3><p>${hint}</p>${list.length ? `<ul>${list.slice(0, 12).map(fn).join("")}${list.length > 12 ? `<li>… og ${list.length - 12} til</li>` : ""}</ul>` : ""}</div>`;
+  const log = [...(S.d.endringslogg || [])].reverse();
+  $("#view").innerHTML = `
+  <p class="lead">Her ser forvalteren hva som mangler eller bør sjekkes. Endringer i appen lagres bare i nettleseren til du laster ned Excel-fila og legger den i repoet – da ser alle den nye versjonen.</p>
+  <div class="note" style="max-width:900px"><b>Slik publiserer du endringer:</b> 1) Gjør endringene i appen (eller i Excel). 2) Last ned Excel. 3) Erstatt <code>statbank.xlsx</code> i GitHub-repoet med en kort commit-melding. 4) Forkast lokale endringer, så ser du det publiserte. Endringsloggen følger med i fila.</div>
+  <div class="cards">
+    ${card("Må sjekkes", sjekk, "Opplysninger som bør bekreftes av en som kjenner systemet.")}
+    ${card("Antatt", antatt, "Rimelige antakelser uten dokumentert kilde.")}
+    ${card("Mangler eier", utenEier, "Hvem forvalter systemet? Fyll ut feltet Eier.")}
+    ${card("Mangler kilde", utenKilde, "Hvor kommer opplysningene fra?")}
+    ${card("Brutte koblinger", brutt, "Referanser til ID-er som ikke finnes.", b => `<li>${b.id ? `<button class="link" data-c="${esc(b.id)}">${esc(b.t)}</button>` : b.ev ? `<button class="link" data-e="${esc(b.ev)}">${esc(b.t)}</button>` : esc(b.t)}</li>`)}
+    ${card("Uten dataflyt", uten, "Systemer som ikke er koblet til noe.")}
+    ${card("Status og årstall stemmer ikke", inkons, "F.eks. avviklet uten sluttår, eller sluttår før startår.")}
+    ${card("Ikke oppdatert på et år", gammel, "Gå gjennom og bekreft at opplysningene stemmer.")}
+  </div>
+  <h2 class="sec">Alle komponenter</h2>
+  <table class="list"><thead><tr><th>Navn</th><th>Sone</th><th>Type</th><th>Status</th><th>I bruk</th><th>Eier</th><th>Sikkerhet</th><th>Sist endret</th></tr></thead><tbody>
+  ${[...K].sort((a, b) => zoneOrder(a.Sone) - zoneOrder(b.Sone)).map(c => `<tr class="click" data-c="${esc(c.ID)}"><td><b>${esc(c.Navn)}</b><br><small style="color:var(--muted)">${esc(c.ID)}</small></td><td>${esc(zone(c.Sone)?.Navn || c.Sone)}</td><td>${esc(c.Type)}</td><td>${esc(c.Status)}</td><td>${esc(c["I bruk fra"] || "?")}–${esc(c["I bruk til"] || "")}</td><td>${esc(c.Eier)}</td><td>${pill(c.Sikkerhet)}</td><td>${esc(c["Sist endret"])}<br><small style="color:var(--muted)">${esc(c["Endret av"])}</small></td></tr>`).join("")}
+  </tbody></table>
+  <h2 class="sec">Endringslogg</h2>
+  <table class="list"><thead><tr><th>Tidspunkt</th><th>Hvem</th><th>Handling</th><th>Objekt</th><th>Detalj</th></tr></thead><tbody>
+  ${log.slice(0, 200).map(l => `<tr><td style="white-space:nowrap">${esc(l.Tidspunkt)}</td><td>${esc(l.Hvem)}</td><td>${esc(l.Handling)}</td><td>${esc(l.Objekt)} ${esc(l.ID)}</td><td>${esc(l.Detalj)}</td></tr>`).join("")}
+  </tbody></table>`;
+  $("#view").querySelectorAll("[data-c]").forEach(e => e.onclick = () => openComp(e.dataset.c));
+  $("#view").querySelectorAll("[data-e]").forEach(e => e.onclick = () => openEvent(e.dataset.e));
+}
+
+/* =====================================================================
+   Skuff: komponent, dataflyt, hendelse
+   ===================================================================== */
+const drawer = $("#drawer");
+function openDrawer(html, bind) { drawer.innerHTML = html; drawer.classList.add("open"); drawer.onclick = bind; }
+function closeDrawer() { drawer.classList.remove("open"); }
+function metaRow(k, v, link) { if (!v) return ""; const u = link && safeUrl(v); return `<dt>${esc(k)}</dt><dd>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : esc(v)}</dd>`; }
+function openComp(id) {
+  const c = comp(id); if (!c) return;
+  const inn = S.d.dataflyt.filter(f => f.Til === id || (f.Retning === "Begge veier" && f.Fra === id));
+  const ut = S.d.dataflyt.filter(f => f.Fra === id || (f.Retning === "Begge veier" && f.Til === id));
+  const flowLi = (f, other) => `<li><span class="t">${f.Retning === "Begge veier" ? "⇄" : f.Fra === id ? "→" : "←"} <button class="link" data-goto="${esc(other)}">${esc(comp(other)?.Navn || other)}</button>
+     <small>${esc(f["Hva flyter"])}${f.Status !== "I drift" ? ` · ${esc(f.Status)}` : ""}${f.Sikkerhet && f.Sikkerhet !== "Bekreftet" ? ` · ${esc(f.Sikkerhet)}` : ""}</small></span>
+     <button class="ico" data-ef="${esc(f.ID)}" title="Endre dataflyt">✎</button></li>`;
+  const repl = c["Erstattes av"] && comp(c["Erstattes av"]);
+  const replaces = S.d.komponenter.filter(x => x["Erstattes av"] === id);
+  const evs = S.d.hendelser.filter(h => h.Komponent === id).sort((a, b) => (dateF(a.Dato) ?? 0) - (dateF(b.Dato) ?? 0));
+  const z = zone(c.Sone);
+  openDrawer(`
+   <header><h2>${esc(c.Navn)}</h2><button class="x" data-act="close" aria-label="Lukk">×</button></header>
+   <div class="body">
+    <div class="chips"><span class="chip dark">${esc(z?.Navn || c.Sone)}</span><span class="chip">${esc(c.Type)}</span><span class="chip">${esc(c.Status)}</span>${pill(c.Sikkerhet)}</div>
+    ${c.Beskrivelse ? `<p class="desc">${esc(c.Beskrivelse)}</p>` : ""}
+    ${c.Merknad ? `<p class="note">${esc(c.Merknad)}</p>` : ""}
+    <dl class="meta">
+      ${metaRow("Brukere", c.Brukere)}${metaRow("Grensesnitt", c.Grensesnitt)}${metaRow("Teknologi", c.Teknologi)}${metaRow("Tilgang", c.Tilgang)}${metaRow("Eier", c.Eier || "–")}
+      <dt>I bruk</dt><dd>${esc(c["I bruk fra"] || "ukjent")} – ${esc(c["I bruk til"] || (c.Status === "Planlagt" ? "" : "i dag"))}</dd>
+      ${repl ? `<dt>Erstattes av</dt><dd><button class="link" data-goto="${esc(repl.ID)}">${esc(repl.Navn)}</button></dd>` : ""}
+      ${replaces.length ? `<dt>Erstatter</dt><dd>${replaces.map(r => `<button class="link" data-goto="${esc(r.ID)}">${esc(r.Navn)}</button>`).join(", ")}</dd>` : ""}
+      ${metaRow("Dokumentasjon", c.Dokumentasjon, true)}${metaRow("Kildekode", c.Kildekode, true)}
+    </dl>
+    <h4>Data inn (${inn.length})</h4><ul class="flows">${inn.map(f => flowLi(f, f.Til === id ? f.Fra : f.Til)).join("") || `<li class="empty">Ingen</li>`}</ul>
+    <h4>Data ut (${ut.length})</h4><ul class="flows">${ut.map(f => flowLi(f, f.Fra === id ? f.Til : f.Fra)).join("") || `<li class="empty">Ingen</li>`}</ul>
+    <p><button data-act="newflow">+ Ny dataflyt</button></p>
+    ${evs.length ? `<h4>Hendelser</h4><ul class="flows">${evs.map(h => `<li><span class="t"><button class="link" data-ev="${esc(h.ID)}">${esc(fmtDate(h.Dato))}: ${esc(h.Tittel)}</button></span></li>`).join("")}</ul>` : ""}
+    <h4>Kilde og forvaltning</h4>
+    <dl class="meta">${metaRow("Kilde", c.Kilde)}<dt>ID</dt><dd>${esc(c.ID)}</dd>${metaRow("Sist endret", c["Sist endret"])}${metaRow("Endret av", c["Endret av"])}</dl>
+   </div>
+   <footer><button class="primary" data-act="edit">Endre</button><button data-act="event">+ Hendelse</button><button class="danger" data-act="del">Slett</button></footer>`,
+   e => {
+    const t = e.target, a = t.dataset.act;
+    if (t.dataset.goto) return openComp(t.dataset.goto);
+    if (t.dataset.ef) return openFlowForm(S.d.dataflyt.find(f => f.ID === t.dataset.ef));
+    if (t.dataset.ev) return openEvent(t.dataset.ev);
+    if (a === "close") closeDrawer();
+    if (a === "edit") openCompForm(c);
+    if (a === "newflow") openFlowForm(null, { Fra: id });
+    if (a === "event") openEventForm(null, { Komponent: id });
+    if (a === "del") {
+      const nf = S.d.dataflyt.filter(f => f.Fra === id || f.Til === id).length, ne = evs.length;
+      if (!t.classList.contains("armed")) { t.classList.add("armed"); t.textContent = `Bekreft: slett${nf ? ` + ${nf} dataflyt${nf > 1 ? "er" : ""}` : ""}`; return; }
+      if (!askName()) return;
+      mutate(() => {
+        S.d.komponenter = S.d.komponenter.filter(x => x.ID !== id);
+        S.d.dataflyt = S.d.dataflyt.filter(f => f.Fra !== id && f.Til !== id);
+        S.d.hendelser.forEach(h => { if (h.Komponent === id) h.Komponent = ""; });
+        S.d.komponenter.forEach(x => { if (x["Erstattes av"] === id) x["Erstattes av"] = ""; });
+      }, "Slettet", "Komponent", id, `${c.Navn}${nf ? `, ${nf} dataflyter` : ""}${ne ? `, ${ne} hendelser frakoblet` : ""}`);
+      closeDrawer(); toast(`«${c.Navn}» er slettet – Angre gjør det om`);
+    }
+  });
+}
+function openEvent(eid) {
+  const h = S.d.hendelser.find(x => x.ID === eid); if (!h) return;
+  const c = comp(h.Komponent), u = safeUrl(h.Kilde);
+  openDrawer(`<header><h2>${esc(h.Tittel)}</h2><button class="x" data-act="close">×</button></header>
+   <div class="body"><div class="chips"><span class="chip dark">${esc(fmtDate(h.Dato))}</span><span class="chip">${esc(h.Type)}</span>${pill(h.Sikkerhet)}</div>
+   <p class="desc">${esc(h.Beskrivelse)}</p>
+   <dl class="meta">${c ? `<dt>Komponent</dt><dd><button class="link" data-goto="${esc(c.ID)}">${esc(c.Navn)}</button></dd>` : ""}
+   <dt>Kilde</dt><dd>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : esc(h.Kilde || "–")}</dd>
+   <dt>ID</dt><dd>${esc(h.ID)}</dd>${metaRow("Sist endret", h["Sist endret"])}${metaRow("Endret av", h["Endret av"])}</dl></div>
+   <footer><button class="primary" data-act="edit">Endre</button><button class="danger" data-act="del">Slett</button></footer>`,
+   e => {
+    const t = e.target, a = t.dataset.act;
+    if (t.dataset.goto) return openComp(t.dataset.goto);
+    if (a === "close") closeDrawer();
+    if (a === "edit") openEventForm(h);
+    if (a === "del") {
+      if (!t.classList.contains("armed")) { t.classList.add("armed"); t.textContent = "Bekreft sletting"; return; }
+      if (!askName()) return;
+      mutate(() => { S.d.hendelser = S.d.hendelser.filter(x => x.ID !== eid); }, "Slettet", "Hendelse", eid, h.Tittel);
+      closeDrawer(); toast("Hendelsen er slettet");
+    }
+  });
+}
+
+/* ---------- Skjema ---------- */
+function field(f, v) {
+  const id = "f_" + f.k.replace(/\W/g, "_"), val = v[f.k] ?? "";
+  let inp;
+  if (f.opts) inp = `<select id="${id}" name="${esc(f.k)}" ${f.req ? "required" : ""}>${f.blank ? `<option value="">–</option>` : ""}${f.opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(ov)}"${String(ov) === String(val) ? " selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>`;
+  else if (f.area) inp = `<textarea id="${id}" name="${esc(f.k)}" ${f.req ? "required" : ""} placeholder="${esc(f.ph || "")}">${esc(val)}</textarea>`;
+  else inp = `<input id="${id}" name="${esc(f.k)}" value="${esc(val)}" ${f.req ? "required" : ""} ${f.pat ? `pattern="${f.pat}"` : ""} ${f.ro ? "readonly" : ""} placeholder="${esc(f.ph || "")}" ${f.type ? `type="${f.type}"` : ""}>`;
+  return `<div class="f"><label for="${id}">${esc(f.l || f.k)}${f.req ? " *" : ""}</label>${inp}${f.help ? `<small style="color:var(--muted)">${esc(f.help)}</small>` : ""}</div>`;
+}
+const grp = (title, html) => `<fieldset><legend>${title}</legend>${html}</fieldset>`;
+const two = (a, b) => `<div class="row2">${a}${b}</div>`;
+function whoField() { return `<div class="f who"><label for="f_who">Ditt navn (for endringsloggen) *</label><input id="f_who" name="__who" required value="${esc(getName())}" placeholder="Fornavn Etternavn"></div>`; }
+function getName() { try { return localStorage.getItem(CONFIG.nameKey) || ""; } catch (e) { return S.name || ""; } }
+function setName(n) { S.name = n; try { localStorage.setItem(CONFIG.nameKey, n); } catch (e) {} }
+function askName() { if (getName()) return true; const n = prompt("Ditt navn (for endringsloggen):"); if (!n || !n.trim()) return false; setName(n.trim()); return true; }
+function formShell(title, body, onSave, onCancel) {
+  openDrawer(`<header><h2>${title}</h2><button class="x" data-act="close">×</button></header>
+    <form class="body" id="frm" novalidate autocomplete="off">${body}${whoField()}<div class="err" id="ferr"></div></form>
+    <footer><button class="primary" data-act="save">Lagre</button><button data-act="cancel">Avbryt</button></footer>`,
+    e => { const a = e.target.dataset.act; if (a === "close") closeDrawer(); if (a === "cancel") onCancel(); if (a === "save") submit(); });
+  const frm = $("#frm");
+  frm.addEventListener("submit", e => { e.preventDefault(); submit(); });
+  setTimeout(() => frm.querySelector("input:not([readonly]),select,textarea")?.focus(), 60);
+  function submit() {
+    const err = $("#ferr"); err.textContent = "";
+    if (!frm.checkValidity()) { const bad = frm.querySelector(":invalid"); err.textContent = `Fyll ut «${bad?.labels?.[0]?.textContent.replace(" *", "") || "feltet"}» riktig.`; bad?.focus(); return; }
+    const d = {}; new FormData(frm).forEach((v, k) => d[k] = String(v).trim());
+    setName(d.__who); delete d.__who;
+    const msg = onSave(d); if (msg) err.textContent = msg;
+  }
+}
+const compOpts = (blank) => [...(blank ? [["", "–"]] : []), ...[...S.d.komponenter].sort((a, b) => a.Navn.localeCompare(b.Navn, "no")).map(c => [c.ID, `${c.Navn} (${zone(c.Sone)?.Navn || c.Sone})`])];
+function slug(name) {
+  let s = String(name).toUpperCase().replace(/Æ/g, "AE").replace(/Ø/g, "O").replace(/Å/g, "AA").replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20) || "KOMP";
+  let t = s, i = 2; while (comp(t)) t = `${s}-${i++}`; return t;
+}
+function openCompForm(c, preset = {}) {
+  const isNew = !c, v = c ? { ...c } : { Type: "System uten brukergrensesnitt", Status: "I drift", Tilgang: "Intern", Sikkerhet: "Bekreftet", Sone: zonesSorted()[0].ID, ...preset };
+  const L = CONFIG.lists, yearPat = "\\d{4}";
+  formShell(isNew ? "Ny komponent" : "Endre " + esc(c.Navn),
+    grp("Grunnleggende",
+      field({ k: "Navn", req: true }, v) +
+      (isNew ? field({ k: "ID", l: "ID (kort, stabil – lages fra navnet om tom)", pat: "[A-Za-z0-9\\-]{2,24}", ph: "F.eks. PXWEB2" }, v) : field({ k: "ID", ro: true, help: "ID kan ikke endres." }, v)) +
+      two(field({ k: "Sone", opts: zonesSorted().map(z => [z.ID, z.Navn]), req: true }, v), field({ k: "Type", opts: L.Type, req: true }, v)) +
+      field({ k: "Beskrivelse", area: true, ph: "Hva gjør systemet? 1–3 setninger." }, v)) +
+    grp("Bruk og ansvar",
+      field({ k: "Brukere", ph: "Hvem bruker det?" }, v) +
+      two(field({ k: "Eier", ph: "Seksjon eller team" }, v), field({ k: "Tilgang", opts: L.Tilgang }, v)) +
+      two(field({ k: "Grensesnitt", ph: "Web, API, skript …" }, v), field({ k: "Teknologi", ph: "Oracle, .NET, Python …" }, v))) +
+    grp("Tid og status",
+      field({ k: "Status", opts: L.Status, req: true }, v) +
+      two(field({ k: "I bruk fra", pat: yearPat, ph: "ÅÅÅÅ" }, v), field({ k: "I bruk til", pat: yearPat, ph: "ÅÅÅÅ" }, v)) +
+      field({ k: "Erstattes av", opts: compOpts(true).filter(o => o[0] !== v.ID) }, v)) +
+    grp("Lenker",
+      field({ k: "Dokumentasjon", type: "url", ph: "https://" }, v) + field({ k: "Kildekode", type: "url", ph: "https://github.com/…" }, v)) +
+    grp("Kilde og sikkerhet",
+      field({ k: "Kilde", req: true, ph: "Hvor kommer opplysningene fra?" }, v) + field({ k: "Sikkerhet", opts: L.Sikkerhet, req: true }, v) +
+      field({ k: "Merknad", area: true, ph: "Usikkerhet, avklaringer, andre opplysninger" }, v)),
+    d => {
+      const fra = yr(d["I bruk fra"]), til = yr(d["I bruk til"]);
+      if (fra && til && til < fra) return "«I bruk til» kan ikke være før «I bruk fra».";
+      if (d.Status === "Avviklet" && !til) return "Avviklede komponenter trenger «I bruk til».";
+      if (isNew) {
+        d.ID = d.ID ? d.ID.toUpperCase() : slug(d.Navn);
+        if (comp(d.ID)) return `ID ${d.ID} er allerede i bruk.`;
+        mutate(() => S.d.komponenter.push(stamp({ ...d })), "Opprettet", "Komponent", d.ID, d.Navn);
+        toast("Lagt til"); openComp(d.ID);
+      } else {
+        const changed = Object.keys(d).filter(k => String(c[k] ?? "") !== d[k]);
+        if (!changed.length) { openComp(c.ID); return; }
+        mutate(() => Object.assign(c, d, stamp({})), "Endret", "Komponent", c.ID, changed.join(", "));
+        toast("Lagret"); openComp(c.ID);
+      }
+    }, () => c ? openComp(c.ID) : closeDrawer());
+}
+function openFlowForm(f, preset = {}) {
+  const isNew = !f, v = f ? { ...f } : { Retning: "En vei", Status: "I drift", Sikkerhet: "Bekreftet", ...preset };
+  const L = CONFIG.lists;
+  formShell(isNew ? "Ny dataflyt" : "Endre dataflyt",
+    two(field({ k: "Fra", opts: compOpts(), req: true }, v), field({ k: "Til", opts: compOpts(), req: true }, v)) +
+    field({ k: "Hva flyter", req: true, ph: "F.eks. tall og metadata" }, v) +
+    two(field({ k: "Retning", opts: L.Retning }, v), field({ k: "Status", opts: L.Status }, v)) +
+    two(field({ k: "Fra år", pat: "\\d{4}", ph: "ÅÅÅÅ" }, v), field({ k: "Til år", pat: "\\d{4}", ph: "ÅÅÅÅ" }, v)) +
+    field({ k: "Sikkerhet", opts: L.Sikkerhet }, v) + field({ k: "Merknad", area: true }, v) +
+    (isNew ? "" : `<p><button type="button" class="danger" id="delFlow">Slett dataflyten</button></p>`),
+    d => {
+      if (d.Fra === d.Til) return "Fra og Til må være forskjellige.";
+      if (isNew) {
+        const id = nextId("F", S.d.dataflyt);
+        mutate(() => S.d.dataflyt.push(stamp({ ID: id, ...d })), "Opprettet", "Dataflyt", id, `${d.Fra} → ${d.Til}`);
+        toast("Dataflyt lagt til"); openComp(d.Fra);
+      } else {
+        mutate(() => Object.assign(f, d, stamp({})), "Endret", "Dataflyt", f.ID, `${d.Fra} → ${d.Til}`);
+        toast("Lagret"); openComp(d.Fra);
+      }
+    }, () => openComp(v.Fra || v.Til));
+  const del = $("#delFlow");
+  if (del) del.onclick = () => {
+    if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "Bekreft sletting"; return; }
+    if (!askName()) return;
+    mutate(() => { S.d.dataflyt = S.d.dataflyt.filter(x => x.ID !== f.ID); }, "Slettet", "Dataflyt", f.ID, `${f.Fra} → ${f.Til}`);
+    toast("Dataflyten er slettet"); openComp(f.Fra);
+  };
+}
+function openEventForm(h, preset = {}) {
+  const isNew = !h, v = h ? { ...h } : { Type: "Milepæl", Sikkerhet: "Bekreftet", ...preset };
+  formShell(isNew ? "Ny hendelse" : "Endre hendelse",
+    two(field({ k: "Dato", req: true, pat: "\\d{4}(-\\d{1,2}(-\\d{1,2})?)?", ph: "2027 eller 2027-03-15" }, v), field({ k: "Type", opts: CONFIG.lists.Hendelsestype }, v)) +
+    field({ k: "Tittel", req: true }, v) + field({ k: "Beskrivelse", area: true }, v) +
+    field({ k: "Komponent", opts: compOpts(true) }, v) +
+    field({ k: "Kilde", req: true, ph: "Lenke eller dokument" }, v) + field({ k: "Sikkerhet", opts: CONFIG.lists.Sikkerhet }, v),
+    d => {
+      if (isNew) { const id = nextId("H", S.d.hendelser); mutate(() => S.d.hendelser.push(stamp({ ID: id, ...d })), "Opprettet", "Hendelse", id, d.Tittel); toast("Hendelse lagt til"); openEvent(id); }
+      else { mutate(() => Object.assign(h, d, stamp({})), "Endret", "Hendelse", h.ID, d.Tittel); toast("Lagret"); openEvent(h.ID); }
+    }, () => h ? openEvent(h.ID) : closeDrawer());
+}
+const nextId = (p, arr) => p + String(arr.reduce((m, x) => Math.max(m, +(String(x.ID).match(/\d+/) || [0])[0]), 0) + 1).padStart(3, "0");
+const stamp = o => Object.assign(o, { "Sist endret": today(), "Endret av": getName() });
+
+/* =====================================================================
+   Endringer, angre, lagring
+   ===================================================================== */
+function mutate(fn, handling, objekt, id, detalj) {
+  S.undo.push(JSON.stringify(S.d)); if (S.undo.length > 60) S.undo.shift();
+  fn();
+  (S.d.endringslogg ||= []).push({ Tidspunkt: new Date().toISOString().slice(0, 16).replace("T", " "), Hvem: getName(), Handling: handling, Objekt: objekt, ID: id, Detalj: detalj || "" });
+  $("#btnUndo").disabled = false;
+  persist(); render();
+}
+function undo() {
+  if (!S.undo.length) return;
+  S.d = JSON.parse(S.undo.pop()); $("#btnUndo").disabled = !S.undo.length;
+  persist(); closeDrawer(); render(); toast("Angret");
+}
+function persist() {
+  S.dirty = true;
+  try { localStorage.setItem(CONFIG.storageKey, JSON.stringify({ d: S.d, source: S.source, t: Date.now() })); } catch (e) {}
+  updateStatus();
+}
+function updateStatus() {
+  $("#status").classList.toggle("dirty", S.dirty);
+  const n = S.d.komponenter.length;
+  $("#statusTxt").textContent = S.dirty ? `Ulagrede endringer i denne nettleseren – last ned Excel for å publisere` : `Kilde: ${S.source} · ${n} komponenter · ${S.d.dataflyt.length} dataflyter`;
+  $("#btnReset").hidden = !S.dirty;
+}
+
+/* ---------- Excel ---------- */
+function normRows(rows, cols) {
+  return rows.map(r => {
+    const g = {}; Object.keys(r).forEach(k => g[k.trim().toLowerCase()] = r[k]);
+    const o = {};
+    cols.forEach(c => { let v = g[c.toLowerCase()]; if (v instanceof Date) v = v.toISOString().slice(0, 10); o[c] = v == null ? "" : String(v).trim(); });
+    return o;
+  });
+}
+function readWorkbook(buf) {
+  const wb = XLSX.read(buf, { type: "array", cellDates: true });
+  const get = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: "" }) : null;
+  const d = {};
+  for (const [name, cols] of Object.entries(CONFIG.sheets)) {
+    const rows = get(name);
+    if (!rows && name !== "Endringslogg") throw new Error(`Fant ikke arket «${name}»`);
+    d[{ Soner: "soner", Komponenter: "komponenter", Dataflyt: "dataflyt", Hendelser: "hendelser", Endringslogg: "endringslogg" }[name]] = normRows(rows || [], cols).filter(r => Object.values(r).some(Boolean));
+  }
+  d.komponenter = d.komponenter.filter(c => c.ID);
+  return d;
+}
+function exportXlsx() {
+  if (!window.XLSX) return toast("Excel-biblioteket ble ikke lastet (sjekk nettverket)");
+  const wb = XLSX.utils.book_new();
+  const guide = [["Statistikkbanken – systemer og dataflyt"], ["Lastet ned " + new Date().toLocaleString("no-NO") + (getName() ? " av " + getName() : "")], [""],
+    ["Arkene: Soner · Komponenter · Dataflyt · Hendelser · Endringslogg · Verdilister"],
+    ["ID-er i Komponenter brukes i Dataflyt (Fra/Til), Hendelser (Komponent) og «Erstattes av». Ikke endre en ID som er i bruk."],
+    ["Sikkerhet: Bekreftet · Antatt · Må sjekkes. Oppgi alltid kilde."],
+    ["Nettsiden er offentlig: ikke legg inn servernavn, adresser, brukernavn eller andre opplysninger som ikke tåler å være åpne."]];
+  const g = XLSX.utils.aoa_to_sheet(guide); g["!cols"] = [{ wch: 120 }];
+  XLSX.utils.book_append_sheet(wb, g, "Veiledning");
+  const widths = { Soner: [14, 12, 28, 90], Komponenter: [16, 28, 13, 26, 15, 10, 10, 15, 70, 30, 26, 24, 10, 22, 40, 40, 40, 12, 50, 12, 16], Dataflyt: [8, 16, 16, 12, 50, 15, 8, 8, 12, 30, 12, 16], Hendelser: [8, 12, 16, 12, 44, 70, 50, 12, 12, 16], Endringslogg: [18, 18, 12, 12, 16, 80] };
+  const key = { Soner: "soner", Komponenter: "komponenter", Dataflyt: "dataflyt", Hendelser: "hendelser", Endringslogg: "endringslogg" };
+  for (const [name, cols] of Object.entries(CONFIG.sheets)) {
+    const ws = XLSX.utils.json_to_sheet(S.d[key[name]] || [], { header: cols });
+    ws["!cols"] = widths[name].map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  }
+  const L = { ...CONFIG.lists, Sone: S.d.soner.map(z => z.ID), "Komponent-ID": S.d.komponenter.map(c => c.ID) };
+  const n = Math.max(...Object.values(L).map(a => a.length)), aoa = [Object.keys(L)];
+  for (let i = 0; i < n; i++) aoa.push(Object.values(L).map(a => a[i] ?? ""));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "Verdilister");
+  XLSX.writeFile(wb, CONFIG.dataFile);
+  toast("Lastet ned. Legg fila i repoet for å publisere endringene.", 4500);
+}
+$("#fileIn").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!window.XLSX) return toast("Excel-biblioteket ble ikke lastet");
+  try {
+    const d = readWorkbook(await f.arrayBuffer());
+    S.undo.push(JSON.stringify(S.d)); $("#btnUndo").disabled = false;
+    S.d = d; S.source = f.name; persist(); closeDrawer(); render(); toast(`Leste ${d.komponenter.length} komponenter fra ${f.name}`);
+  } catch (err) { toast("Kunne ikke lese fila: " + err.message, 6000); }
+  e.target.value = "";
+};
+
+/* =====================================================================
+   Ruting og oppstart
+   ===================================================================== */
+function route() { const h = location.hash.replace(/^#\/?/, "").split("/"); return { v: h[0] || "oversikt", id: decodeURIComponent(h[1] || "") }; }
+function render() {
+  const r = route();
+  const tabs = [["#/", "Oversikt", r.v === "oversikt"], ...(r.v === "sone" ? [[location.hash, "Sone: " + (zone(r.id)?.Navn || ""), true]] : []), ["#/tidslinje", "Tidslinje", r.v === "tidslinje"], ["#/forvaltning", "Forvaltning", r.v === "forvaltning"]];
+  $("#tabs").innerHTML = tabs.map(([h, t, on]) => `<a href="${esc(h)}" class="${on ? "on" : ""}">${esc(t)}</a>`).join("");
+  $("#yearCtl").style.visibility = (r.v === "oversikt" || r.v === "sone") ? "visible" : "hidden";
+  if (r.v === "sone") viewZone(r.id);
+  else if (r.v === "tidslinje") viewTimeline();
+  else if (r.v === "forvaltning") viewManage();
+  else viewOverview();
+}
+let toastT;
+function toast(m, ms = 2600) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), ms); }
+
+async function loadBase() {
+  if (window.XLSX && location.protocol.startsWith("http")) {
+    try { const r = await fetch(CONFIG.dataFile, { cache: "no-store" }); if (r.ok) { const d = readWorkbook(await r.arrayBuffer()); S.source = CONFIG.dataFile; return d; } } catch (e) { console.warn(e); }
+  }
+  S.source = "innebygd startdatasett";
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+async function init() {
+  const yEl = $("#year"); yEl.value = S.year; $("#yearV").textContent = S.year;
+  yEl.max = Math.max(2032, NOWY + 6);
+  yEl.oninput = () => { S.year = +yEl.value; $("#yearV").textContent = S.year; render(); };
+  $("#planned").onchange = e => { S.planned = e.target.checked; render(); };
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(CONFIG.storageKey) || "null"); } catch (e) {}
+  if (local && local.d && Array.isArray(local.d.komponenter)) { S.d = local.d; S.source = local.source || "nettleseren"; S.dirty = true; }
+  else S.d = await loadBase();
+  updateStatus();
+  try { await document.fonts.ready; } catch (e) {}
+  render();
+}
+$("#btnNew").onclick = () => { const r = route(); openCompForm(null, r.v === "sone" ? { Sone: r.id } : {}); };
+$("#btnUndo").onclick = undo;
+$("#btnXlsx").onclick = exportXlsx;
+$("#btnReset").onclick = async e => {
+  const b = e.target;
+  if (!b.classList.contains("armed")) { b.classList.add("armed", "danger"); b.textContent = "Klikk igjen for å forkaste"; setTimeout(() => { b.classList.remove("armed", "danger"); b.textContent = "Forkast lokale endringer"; }, 4000); return; }
+  try { localStorage.removeItem(CONFIG.storageKey); } catch (err) {}
+  S.dirty = false; S.undo = []; $("#btnUndo").disabled = true;
+  S.d = await loadBase(); closeDrawer(); updateStatus(); render(); toast("Lokale endringer forkastet");
+};
+window.addEventListener("hashchange", () => { closeDrawer(); render(); window.scrollTo(0, 0); });
+let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(render, 150); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && drawer.classList.contains("open")) closeDrawer();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); undo(); }
+});
+init();
+</script>
+</body>
+</html>
